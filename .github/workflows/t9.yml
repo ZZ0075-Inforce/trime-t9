@@ -64,12 +64,31 @@ jobs:
       - uses: android-actions/setup-android@v4
         with:
           packages: 'platform-tools cmake;4.1.2'
-      # 沒有簽章金鑰，產出的是未簽署的 APK，簽好才能安裝。
+      # 金鑰放在這個 repository 的 Actions secrets，只有這個步驟讀得到；沒設定就產出未簽署的 APK。
       - name: Build
-        run: make release
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEYSTORE_PROPERTIES: ${{ runner.temp }}/keystore.properties
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            python3 - <<'PY'
+          import os
+          esc = lambda v: ''.join('\\u%04x' % ord(c) for c in v)
+          key = ''.join(os.environ['KEYSTORE_BASE64'].split())
+          pw = os.environ['KEYSTORE_PASSWORD'].strip('\r\n')
+          with open(os.environ['KEYSTORE_PROPERTIES'], 'w') as f:
+              f.write(f'keyBase64={key}\nkeyAlias=t9\nstorePassword={esc(pw)}\nkeyPassword={esc(pw)}\n')
+          PY
+            echo APK_NAME=trime-t9-arm64 >> "$GITHUB_ENV"
+          else
+            echo APK_NAME=trime-t9-arm64-unsigned >> "$GITHUB_ENV"
+          fi
+          make release
+          rm -f "$KEYSTORE_PROPERTIES" app/build/sign-*.ks
       - uses: actions/upload-artifact@v7
         with:
-          name: trime-t9-arm64-unsigned
+          name: ${{ env.APK_NAME }}
           path: app/build/outputs/apk/release/*.apk
   phone:
     # 在虛擬手機上安裝，實際點按鍵盤

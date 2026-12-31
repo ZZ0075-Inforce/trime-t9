@@ -40,10 +40,11 @@ def text():
     for _ in range(3):
         sh("uiautomator dump /sdcard/u.xml", ok=True)
         x = sh("cat /sdcard/u.xml")
-        m = re.findall(r'text="([^"]*)"[^>]*class="android.widget.EditText"', x)
+        m = re.findall(r'text="([^"]*)"[^>]*class="android.widget.(?:EditText|AutoCompleteTextView)"', x)
         if m:
             return m[0]
         time.sleep(1)
+    print("找不到輸入欄", x[:1500])
     return None
 
 
@@ -75,16 +76,25 @@ prefs = f"""<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
 </map>
 """
 open("/tmp/p.xml", "w").write(prefs)
-for base in (f"/data/user/0/{PKG}", f"/data/user_de/0/{PKG}"):
-    sh(f"mkdir -p {base}/shared_prefs")
-    adb("push", "/tmp/p.xml", f"{base}/shared_prefs/{PKG}_preferences.xml")
-    sh(f"chown -R {uid}:{uid} {base}/shared_prefs; restorecon -R {base}/shared_prefs")
+
+
+def put_prefs():
+    for base in (f"/data/user/0/{PKG}", f"/data/user_de/0/{PKG}"):
+        sh(f"mkdir -p {base}/shared_prefs")
+        adb("push", "/tmp/p.xml", f"{base}/shared_prefs/{PKG}_preferences.xml")
+        sh(f"chown -R {uid}:{uid} {base}/shared_prefs; restorecon -R {base}/shared_prefs")
+
+
+put_prefs()
 adb("logcat", "-c")
 sh(f"am start -n {PKG}/com.osfans.trime.ui.main.MainActivity"); time.sleep(25)
 shot("app")
+# 第一次啟動時主題還沒部署，App 會改回預設主題；部署完再選一次，和使用者手動選主題一樣
+sh(f"am force-stop {PKG}"); time.sleep(2); put_prefs()
+sh(f"am start -n {PKG}/com.osfans.trime.ui.main.MainActivity"); time.sleep(8)
 print(sh(f"ime enable {IME}"), sh(f"ime set {IME}"))
 sh("settings put secure show_ime_with_hard_keyboard 1")
-for start in ("am start -a android.settings.APP_SEARCH_SETTINGS", "am start -a android.intent.action.SENDTO -d sms:5551234", "am start -a android.intent.action.INSERT -t vnd.android.cursor.dir/contact"):
+for start in ("am start -a android.settings.APP_SEARCH_SETTINGS",):
     print(sh(start, ok=True)); time.sleep(8)
     im = shot("idle")
     if text() is not None:
@@ -144,7 +154,7 @@ def drive():
     print("按住空白往左滑 130 像素後插入逗號：", got); results.append(got in ("，今天", "今，天")); print("通過" if results[-1] else "失敗", "按住空白滑動移游標")
     wipe(); tap("ㄅ", "space"); shot("注音符號")
     tap("clear"); zhuyin("ㄕ"); time.sleep(.5); im0 = shot("候選"); swipe((W // 3, top - round(22 * D)), 20, 400, 200); im1 = shot("候選展開")
-    results.append(list(im0.crop((0, top + 20, W, bottom)).getdata()) != list(im1.crop((0, top + 20, W, bottom)).getdata())); print("通過" if results[-1] else "失敗", "候選列往下滑展開")
+    results.append((im0.crop((0, top + 20, W, bottom)).tobytes()) != (im1.crop((0, top + 20, W, bottom)).tobytes())); print("通過" if results[-1] else "失敗", "候選列往下滑展開")
     sh(f"input tap {W - 50} {top - round(22 * D)}"); time.sleep(1); shot("候選收起")
     wipe(); swipe("space", -200); shot("英文"); tap("a", "b") if "b" in KEY else tap("a"); tap("shift", "s"); time.sleep(.3)
     x, y = KEY["shift"]; sh(f"input tap {x} {y} & sleep 0.12; input tap {x} {y}"); time.sleep(.5); shot("大寫鎖定"); tap("d", "f"); time.sleep(.5)
