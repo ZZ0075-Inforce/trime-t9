@@ -27,6 +27,13 @@ def shot(name):
     return im
 
 
+FIELD = "input tap 500 215"
+
+
+def shown():
+    return "mInputShown=true" in sh("dumpsys input_method")
+
+
 def bounds(im):
     """鍵盤底色是 #141414，從下往上找到輸入法區域的頂端和底端。"""
     dark = lambda p: all(abs(c - 0x14) <= 2 for c in p)
@@ -99,6 +106,8 @@ for start in ("am start -a android.settings.APP_SEARCH_SETTINGS",):
     im = shot("idle")
     if text() is not None:
         print("輸入欄在", start); break
+if not shown():
+    sh(FIELD); time.sleep(5); im = shot("idle")
 print("目前輸入法", sh("settings get secure default_input_method"))
 top, bottom = bounds(im)
 if not re.search("mInputShown=true", sh("dumpsys input_method")):
@@ -170,28 +179,30 @@ def height():
 
 
 def restarts():
-    """App 被系統關掉再開輸入欄，鍵盤每次都要出來。"""
-    bad = 0
-    for i in range(10):
-        sh("input keyevent 3"); time.sleep(1)
-        if i % 2: sh("am force-stop com.android.settings; am force-stop com.android.settings.intelligence")
-        adb("logcat", "-c")
-        sh(f"am kill {PKG}; kill -9 $(pidof {PKG})", ok=True); time.sleep([0, 1, 3, 6, 10][i // 2])
-        sh("am start -a android.settings.APP_SEARCH_SETTINGS")
-        t = time.time(); h = None
-        while time.time() - t < 20 and h is None:
-            time.sleep(1); h = height()
-        print("第", i + 1, "次重開，鍵盤頂端", h, "約", round(time.time() - t), "秒", flush=True)
-        if h is None: bad += 1; dump("沒有出現")
+    """App 被系統關掉後，點輸入欄，鍵盤每次都要出來。設定搜尋頁自己會叫鍵盤收起來，所以用點的，並拿系統鍵盤對照。"""
+    latin = "com.android.inputmethod.latin/.LatinIME"
+    for name, ime, pkg, n in (("九鍵版", IME, PKG, 12), ("系統鍵盤（對照）", latin, "com.android.inputmethod.latin", 6)):
+        sh(f"ime enable {ime}; ime set {ime}"); time.sleep(2)
+        auto = tapped = 0
+        for i in range(n):
+            sh("input keyevent 3; am force-stop com.android.settings.intelligence"); time.sleep(1); adb("logcat", "-c")
+            sh(f"kill -9 $(pidof {pkg})", ok=True); time.sleep([0, 2, 5][i % 3])
+            sh("am start -a android.settings.APP_SEARCH_SETTINGS"); time.sleep(5); auto += shown()
+            if shown(): sh("input keyevent 4"); time.sleep(1)
+            if i % 2: sh(f"kill -9 $(pidof {pkg})", ok=True); time.sleep(1)
+            sh(FIELD); time.sleep(4); ok = shown() and (ime != IME or height() is not None); tapped += ok
+            if not ok and ime == IME: dump("點了沒出現")
+        print(name, "自動出現", auto, "/", n, "點輸入欄後出現", tapped, "/", n, flush=True)
+        if ime == IME: results.append(tapped == n); print("通過" if tapped == n else "失敗", "關掉再點輸入欄")
+    sh(f"ime set {IME}")
     shots[:] = [s for s in shots if s[0] != "重開"] + shots[-1:]
-    results.append(bad == 0); print("通過" if not bad else "失敗", "重開 10 次，沒出現的次數", bad)
 
 
 def percent():
-    a = height()
+    sh(FIELD); time.sleep(3); a = height()
     x = sh(f"cat /data/user/0/{PKG}/shared_prefs/{PKG}_preferences.xml").replace("</map>", '<int name="keyboard_height_percent" value="130" />\n</map>')
     open("/tmp/p.xml", "w").write(x); sh(f"am force-stop {PKG}"); put_prefs(); sh(f"ime enable {IME}; ime set {IME}")
-    sh("input keyevent 3; am start -a android.settings.APP_SEARCH_SETTINGS"); time.sleep(8); b = height()
+    sh("input keyevent 3; am force-stop com.android.settings.intelligence; am start -a android.settings.APP_SEARCH_SETTINGS"); time.sleep(6); sh(FIELD); time.sleep(4); b = height()
     want = round(250 * D * .3); good = a and b and abs((a - b) - want) <= 8; results.append(bool(good))
     print("通過" if good else "失敗", "鍵盤高度 130%：增加", a and b and a - b, "像素，應為", want)
 
