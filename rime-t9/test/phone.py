@@ -101,6 +101,16 @@ for start in ("am start -a android.settings.APP_SEARCH_SETTINGS",):
         print("輸入欄在", start); break
 print("目前輸入法", sh("settings get secure default_input_method"))
 top, bottom = bounds(im)
+if not re.search("mInputShown=true", sh("dumpsys input_method")):
+    # 鍵盤沒出來：印出原因就停，不要在桌面上亂點
+    log = adb("logcat", "-d", "-v", "brief")
+    pid = sh(f"pidof {PKG}").strip()
+    print("鍵盤沒有出現，pid", pid)
+    keep = [l for l in log.splitlines() if PKG in l or "AndroidRuntime" in l or re.search(r"(?i)trime|exception|^\s+at |DEBUG", l) or (pid and f"({pid:>5})" in l)]
+    print("\n".join(l[:400] for l in keep[-400:]))
+    b = io.BytesIO(); shot("沒有鍵盤").resize((360, 800)).save(b, "JPEG", quality=70); s = base64.b64encode(b.getvalue()).decode()
+    for i in range(0, len(s), 4000): print("IMG:" + s[i:i + 4000])
+    sys.exit(1)
 print("鍵盤範圍", top, bottom, "螢幕", im.size)
 W, H = im.width, bottom - top
 COL = {0: 8.5, 1: 28, 2: 50, 3: 72, 4: 91.5}
