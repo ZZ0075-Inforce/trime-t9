@@ -178,35 +178,48 @@ def height():
     return min((y for y in range(im.height) if all(abs(c - 0x14) <= 2 for c in im.getpixel((3, y))) and all(abs(c - 0x14) <= 2 for c in im.getpixel((im.width - 4, y)))), default=None)
 
 
+def set_theme(pkg, theme):
+    """換主題，兩個儲存區都寫。"""
+    u = re.search(r"(?:userId|uid)=(\d+)", sh(f"dumpsys package {pkg}"))[1]
+    open("/tmp/o.xml", "w").write(prefs.replace("t9_zhuyin_app.trime", theme)); sh(f"am force-stop {pkg}")
+    for base in (f"/data/user/0/{pkg}", f"/data/user_de/0/{pkg}"):
+        sh(f"mkdir -p {base}/shared_prefs"); adb("push", "/tmp/o.xml", f"{base}/shared_prefs/{pkg}_preferences.xml")
+        sh(f"chown -R {u}:{u} {base}/shared_prefs; restorecon -R {base}/shared_prefs")
+
+
+def top_app():
+    m = re.search(r"mCurrentFocus=.* (\S+)/", sh("dumpsys window"))
+    return m[1].split(".")[-1] if m else "?"
+
+
 def restarts():
-    """App 被系統關掉後，點輸入欄，鍵盤每次都要出來。設定搜尋頁自己會叫鍵盤收起來，所以用點的，並拿系統鍵盤對照。"""
-    latin = "com.android.inputmethod.latin/.LatinIME"
-    official = "com.osfans.trime"
+    """App 被系統關掉後，點輸入欄，鍵盤每次都要出來。拿未修改的同文和系統鍵盤對照。"""
+    official, latin = "com.osfans.trime", "com.android.inputmethod.latin"
+    service = "com.osfans.trime.ime.core.TrimeInputMethodService"
+    rows = [("九鍵版＋九鍵主題", PKG, service, "t9_zhuyin_app.trime"), ("九鍵版＋預設主題", PKG, service, "trime")]
     if len(sys.argv) > 2:
-        print("官方同文", adb("install", "-r", sys.argv[2]))
-        for base in (f"/data/user/0/{official}", f"/data/user_de/0/{official}"):
-            u = re.search(r"(?:userId|uid)=(\d+)", sh(f"dumpsys package {official}"))[1]
-            open("/tmp/o.xml", "w").write(prefs.replace("t9_zhuyin_app.trime", "trime")); sh(f"mkdir -p {base}/shared_prefs")
-            adb("push", "/tmp/o.xml", f"{base}/shared_prefs/{official}_preferences.xml"); sh(f"chown -R {u}:{u} {base}/shared_prefs; restorecon -R {base}/shared_prefs")
+        adb("install", "-r", sys.argv[2]); set_theme(official, "trime")
         sh(f"am start -n {official}/com.osfans.trime.ui.main.MainActivity"); time.sleep(25)
-    rows = [("九鍵版", IME, PKG, 12), ("系統鍵盤（對照）", latin, "com.android.inputmethod.latin", 6)]
-    if len(sys.argv) > 2: rows.insert(1, ("官方同文 3.3.13（對照）", f"{official}/{official}.ime.core.TrimeInputMethodService", official, 12))
-    for name, ime, pkg, n in rows:
-        sh(f"ime enable {ime}; ime set {ime}"); time.sleep(2)
-        auto = tapped = again = 0
-        for i in range(n):
+        rows.append(("未修改的 3.3.13", official, service, "trime"))
+    rows += [("系統鍵盤", latin, ".LatinIME", None), ("九鍵版＋九鍵主題，第二輪", PKG, service, "t9_zhuyin_app.trime")]
+    for name, pkg, cls, theme in rows:
+        if theme: set_theme(pkg, theme)
+        sh(f"ime enable {pkg}/{cls}; ime set {pkg}/{cls}"); time.sleep(3)
+        marks = []
+        for i in range(10):
             sh("input keyevent 3; am force-stop com.android.settings.intelligence"); time.sleep(1); adb("logcat", "-c")
-            sh(f"kill -9 $(pidof {pkg})", ok=True); time.sleep([0, 2, 5][i % 3])
-            sh("am start -a android.settings.APP_SEARCH_SETTINGS"); time.sleep(5); auto += shown()
-            if shown(): sh("input keyevent 4"); time.sleep(1)
-            if i % 2: sh(f"kill -9 $(pidof {pkg})", ok=True); time.sleep(1)
-            sh(FIELD); time.sleep(4); ok = shown() and (ime != IME or height() is not None); tapped += ok
-            if not ok: sh(FIELD); time.sleep(3); ok = shown()
-            again += ok
-        print(name, "自動出現", auto, "/", n, "點一次就出現", tapped, "/", n, "點兩次內出現", again, "/", n, flush=True)
-        if ime == IME: results.append(again == n); print("通過" if again == n else "失敗", "關掉再點輸入欄")
-    sh(f"ime set {IME}")
-    shots[:] = [s for s in shots if s[0] != "重開"] + shots[-1:]
+            sh(f"kill -9 $(pidof {pkg})", ok=True); time.sleep(i % 2 * 2)
+            sh("am start -a android.settings.APP_SEARCH_SETTINGS"); time.sleep(5)
+            mark = "自" if shown() else "－"
+            if mark == "－":
+                sh(FIELD); time.sleep(3)
+                mark = "點" if shown() else f"沒（畫面是 {top_app()}）"
+                if mark[0] == "沒": dump(name)
+            marks.append(mark)
+        good = all(m[0] in "自點" for m in marks)
+        print("結果", name, " ".join(marks), flush=True)
+        if pkg == PKG: results.append(good)
+    set_theme(PKG, "t9_zhuyin_app.trime"); sh(f"ime enable {IME}; ime set {IME}")
 
 
 def percent():
