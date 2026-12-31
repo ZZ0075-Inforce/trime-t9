@@ -74,6 +74,7 @@ class KeyView(
         setWillNotDraw(false)
         isRepeatable = key.click?.isRepeatable ?: false
         isSlideCursor = key.click?.isSlideCursor ?: false
+        isHoldSlideCursor = key.click?.isHoldSlideCursor ?: false
         isSlideDelete = key.click?.isSlideDelete ?: false
         hasLongPress = key.hasAction(KeyBehavior.LONG_CLICK)
         hasDouble = key.hasAction(KeyBehavior.DOUBLE_CLICK)
@@ -129,7 +130,7 @@ class KeyView(
         }
 
         onSlide = { delta, _, _ ->
-            if (isSlideCursor) {
+            if (isSlideCursor || isHoldSlideCursor) {
                 when {
                     delta > 0 -> keyboardActionListener.onAction(theme.resolveAction("Right"))
                     delta < 0 -> keyboardActionListener.onAction(theme.resolveAction("Left"))

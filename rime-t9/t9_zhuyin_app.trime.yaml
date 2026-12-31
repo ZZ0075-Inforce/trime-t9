@@ -1,0 +1,390 @@
+# 同文輸入法（Trime）主題：九鍵注音・SwiftKey 風格
+# encoding: utf-8
+#
+# 在 Trime 3.3.13 的原始碼上核對過欄位名稱。
+# 給修改版同文用。候選字大小改 style 底下的 candidate_text_size。
+
+config_version: "3.0"
+name: 九鍵注音（修改版）
+author: 自製
+
+style:
+  auto_caps: false
+  candidate_padding: 8
+  candidate_spacing: 0.5
+  candidate_text_size: 22
+  candidate_view_height: 44
+  comment_height: 0
+  comment_position: right
+  comment_text_size: 11
+  horizontal_gap: 6
+  vertical_gap: 6
+  key_height: 50
+  key_width: 22
+  key_text_size: 22
+  key_long_text_size: 17
+  symbol_text_size: 9
+  label_text_size: 22
+  keyboard_height: 250        # 要調高低，用同文設定「虛擬鍵盤」裡的「鍵盤高度」
+  keyboard_height_land: 200
+  popup_width: 46
+  popup_height: 52
+  popup_key_height: 52
+  popup_bottom_margin: 60
+  popup_text_size: 24
+  round_corner: 8
+  shadow_radius: 0.0
+  reset_ascii_mode_on_focus_change: false
+  enter_label_mode: 2
+  enter_labels:
+    go: 前往
+    done: 完成
+    next: 下一個
+    pre: 上一個
+    search: 搜尋
+    send: 傳送
+    default: ic@keyboard_return
+
+preedit:
+  horizontal_padding: 8
+  top_start_radius: 4
+  top_end_radius: 4
+  foreground:
+    font_size: 17
+
+window:
+  insets: {vertical: 4, horizontal: 4}
+  item_padding: {horizontal: 4}
+  foreground: {label_font_size: 20, text_font_size: 20, comment_font_size: 14}
+
+fallback_colors:
+  candidate_text_color: text_color
+
+preset_color_schemes:
+  default:
+    name: 深色
+    author: 自製
+    back_color: 0x141414
+    border_color: 0x141414
+    candidate_separator_color: 0x141414
+    candidate_text_color: 0xb4b4b4
+    comment_text_color: 0x8c8c8c
+    text_color: 0xdedede
+    text_back_color: 0x141414
+    hilited_text_color: 0xffffff
+    hilited_back_color: 0x141414
+    hilited_candidate_back_color: 0x2e2e2e
+    hilited_candidate_text_color: 0xffffff
+    hilited_comment_text_color: 0xffffff
+    keyboard_back_color: 0x141414
+    key_back_color: 0x232323
+    key_text_color: 0xffffff
+    key_symbol_color: 0x9a9a9a
+    hilited_key_back_color: 0x444444
+    hilited_key_text_color: 0xffffff
+    hilited_key_symbol_color: 0xffffff
+    popup_back_color: 0x3a3a3a
+    popup_text_color: 0xffffff
+    hilited_popup_back_color: 0x6a6a6a
+    hilited_popup_text_color: 0xffffff
+    fn_back_color: 0x232323
+    fn_text_color: 0xffffff
+    enter_back_color: 0x232323
+    enter_text_color: 0xffffff
+    on_key_back_color: 0x5a5a5a
+    on_key_text_color: 0xffffff
+
+tool_bar:
+  button_spacing: 6
+  back_style: ic@arrow-left
+  primary_button:   # 最左邊
+    foreground: {style: ic@clipboard_outline, normal: candidate_text_color, padding: 10}
+    action: kb_clipboard
+  buttons:   # 由右往左排
+    - {foreground: {style: ic@dots_horizontal, normal: candidate_text_color, padding: 10}, action: kb_menu, long_press_action: Settings}
+    - {foreground: {style: ic@keyboard_close, normal: candidate_text_color, padding: 10}, action: Hide}
+    - {foreground: {style: ic@emoticon_outline, normal: candidate_text_color, padding: 10}, action: kb_emoji}
+
+liquid_keyboard:
+  single_width: 56
+  key_height: 44
+  margin_x: 4
+  fixed_key_bar:
+    position: bottom
+    keys: [liquid_exit, space_text, BackSpace, Return]
+  keyboards: [punct, emoji, math, unit, arrow, latin, face]
+  punct:
+    name: 標點
+    type: SINGLE
+    keys: "，。？！、：；…—～·「」『』（）《》〈〉【】〔〕“”‘’＂＇／＼｜＿＊※§〃"
+  emoji:
+    name: 表情
+    type: SINGLE
+    keys: "😂🤣😊😁😄😅😆😉😍😘🥰😎🤔😏😑😐😶🙄😴😪😭😢😥😰😱😡😤🤯🥺🥲😇🤗🤭🤫🤐🤧😷🤒🤮🥳🙏👍👎👌✌🤞👏🙌💪🤝👋🫡🙈🙉🙊❤🧡💛💚💙💜🖤💔💕✨⭐🌟🔥💯✅❌❓❗💤🎉🎂🎁🍻☕🍜🍱🍚🍗🍦🐶🐱🐷🐰🐻🚗🛵🚌🚄✈🏠🏥🏫📱💻📷🔋🔑💰📅⏰☀🌧🌈🌙"
+  math:
+    name: 數學
+    type: SINGLE
+    keys: "＋－×÷＝≠≈≡＜＞≤≥±√∞∑∏∫∴∵∠⊥∥°％‰½⅓¼¾²³¹₀₁₂①②③④⑤⑥⑦⑧⑨⑩"
+  unit:
+    name: 單位
+    type: SINGLE
+    keys: "＄￥€£¢℃℉㎜㎝㎞㎎㎏㏄㎡№℡™©®"
+  arrow:
+    name: 圖形
+    type: SINGLE
+    keys: "←↑→↓↖↗↘↙⇒⇔○●◎△▲▽▼□■◇◆☆★♀♂♪♫✓✗"
+  latin:
+    name: 半形
+    type: SINGLE
+    keys: ",.?!:;'\"()[]{}<>/\\|@#$%^&*-_+=~`"
+  face:
+    name: 顏文字
+    type: SINGLE
+    keys: ["^_^", "^^", "QQ", "XD", "= =", "T_T", "Orz", "(´・ω・`)", "(￣▽￣)", "(╯°□°）╯", "ㄏㄏ", "¯\\_(ツ)_/¯", "(≧▽≦)", "(｡•́︿•̀｡)"]
+
+preset_keys:
+  # 編輯
+  BackSpace: {label: ⌫, repeatable: true, send: BackSpace}
+  Return: {label: enter_labels, send: Return}
+  Shift_L: {label: ⇧, send: Shift_L}
+  Shift_lock: {label: ⇪, send: Shift_L, shift_lock: click}   # 連按兩下 Shift 鎖定大寫，再按一下解除
+  space_text: {label: 空格, send: space}
+  # SwiftKey 風格的鍵
+  sk_space: {label: '<   中   >', send: space, hold_slide_cursor: true}   # 按住再滑移游標，快速滑切換鍵盤；只有修改版同文認得
+  sk_space_en: {label: '<   EN   >', send: space, hold_slide_cursor: true}
+  sk_back: {label: ic@backspace_outline, repeatable: true, send: BackSpace}
+  sk_emoji: {label: ic@emoticon_outline, command: liquid_keyboard, option: 表情}
+  voice: {label: 語音, send: VOICE_ASSIST}                    # 跳到手機上的語音輸入法
+  tone_cycle: {label: 'ˇ ˋ ˊ ˙', send: F12}                # 依序輪流；一聲按空白鍵
+  sk_clear: {label: 清空, send: F11}                         # 清掉還沒送出的注音
+  Left: {label: '←', send: Left}
+  Right: {label: '→', send: Right}
+  Hide: {label: 隱藏, send: BACK}
+  Menu: {label: 方案, send: MENU}
+  Settings: {label: 設定, send: SETTINGS}
+  # 切換鍵盤
+  kb_back: {label: 注音, send: Eisu_toggle, select: .default}
+  kb_letter: {label: 英文, send: Eisu_toggle, select: letter}
+  kb_number: {label: '123', send: Eisu_toggle, select: number}
+  kb_symbol: {label: 符號, command: liquid_keyboard, option: 標點}
+  kb_emoji: {label: 🙂, command: liquid_keyboard, option: 表情}
+  kb_clipboard: {label: 剪貼簿, command: clipboard_window, option: '0'}
+  kb_menu: {label: 選單, command: menu_keyboard}
+  liquid_exit: {label: 返回, command: liquid_keyboard, option: '-1'}
+  # zy_ 開頭：長按時跳出來的精確注音；t9_、cl_ 開頭：九宮格的鍵
+  zy_ㄅ: {label: ㄅ, text: 'l'}
+  zy_ㄆ: {label: ㄆ, text: 'm'}
+  zy_ㄇ: {label: ㄇ, text: 'n'}
+  zy_ㄈ: {label: ㄈ, text: 'o'}
+  zy_ㄉ: {label: ㄉ, text: 'p'}
+  zy_ㄊ: {label: ㄊ, text: 'q'}
+  zy_ㄋ: {label: ㄋ, text: 'r'}
+  zy_ㄌ: {label: ㄌ, text: 's'}
+  zy_ㄍ: {label: ㄍ, text: 't'}
+  zy_ㄎ: {label: ㄎ, text: 'u'}
+  zy_ㄏ: {label: ㄏ, text: 'v'}
+  zy_ㄐ: {label: ㄐ, text: 'w'}
+  zy_ㄑ: {label: ㄑ, text: 'x'}
+  zy_ㄒ: {label: ㄒ, text: 'y'}
+  zy_ㄓ: {label: ㄓ, text: 'z'}
+  zy_ㄔ: {label: ㄔ, text: 'A'}
+  zy_ㄕ: {label: ㄕ, text: 'B'}
+  zy_ㄖ: {label: ㄖ, text: 'C'}
+  zy_ㄗ: {label: ㄗ, text: 'D'}
+  zy_ㄘ: {label: ㄘ, text: 'E'}
+  zy_ㄙ: {label: ㄙ, text: 'F'}
+  zy_ㄚ: {label: ㄚ, text: 'G'}
+  zy_ㄛ: {label: ㄛ, text: 'H'}
+  zy_ㄜ: {label: ㄜ, text: 'I'}
+  zy_ㄝ: {label: ㄝ, text: 'J'}
+  zy_ㄞ: {label: ㄞ, text: 'K'}
+  zy_ㄟ: {label: ㄟ, text: 'L'}
+  zy_ㄠ: {label: ㄠ, text: 'M'}
+  zy_ㄡ: {label: ㄡ, text: 'N'}
+  zy_ㄢ: {label: ㄢ, text: 'O'}
+  zy_ㄣ: {label: ㄣ, text: 'P'}
+  zy_ㄤ: {label: ㄤ, text: 'Q'}
+  zy_ㄥ: {label: ㄥ, text: 'R'}
+  zy_ㄦ: {label: ㄦ, text: 'S'}
+  zy_ㄧ: {label: ㄧ, text: 'T'}
+  zy_ㄨ: {label: ㄨ, text: 'U'}
+  zy_ㄩ: {label: ㄩ, text: 'V'}
+  t9_a: {label: ㄅㄉㄚ, send: a}
+  t9_b: {label: ㄍㄐㄞ, send: b}
+  t9_c: {label: ㄓㄗㄢㄦ, send: c}
+  t9_d: {label: ㄆㄊㄛ, send: d}
+  t9_e: {label: ㄎㄑㄟ, send: e}
+  t9_f: {label: ㄔㄘㄣㄧ, send: f}
+  t9_g: {label: ㄇㄋㄜ, send: g}
+  t9_h: {label: ㄏㄒㄠㄡ, send: h}
+  t9_i: {label: ㄕㄙㄤㄨ, send: i}
+  t9_j: {label: ㄈㄌㄝ, send: j}
+  t9_k: {label: ㄖㄥㄩ, send: k}
+  cl_a: {label: ㄅㄆㄇㄈ, send: a}
+  cl_b: {label: ㄉㄊㄋㄌ, send: b}
+  cl_c: {label: ㄍㄎㄏ, send: c}
+  cl_d: {label: ㄐㄑㄒ, send: d}
+  cl_e: {label: ㄓㄔㄕㄖ, send: e}
+  cl_f: {label: ㄗㄘㄙ, send: f}
+  cl_g: {label: ㄚㄛㄜㄝ, send: g}
+  cl_h: {label: ㄞㄟㄠㄡ, send: h}
+  cl_i: {label: ㄢㄣㄤㄥㄦ, send: i}
+  cl_j: {label: ㄧㄨㄩ, send: j}
+
+preset_keyboards:
+  t9_zhuyin:
+    name: 九鍵注音
+    author: 自製
+    ascii_mode: 0
+    reset_ascii_mode: true
+    lock: true
+    ascii_keyboard: letter
+    columns: 30
+    width: 22
+    height: 50
+    keys:
+      - {click: '？', width: 17, key_text_size: 20}
+      - {click: t9_a, popup: [zy_ㄅ, zy_ㄉ, zy_ㄚ, '1'], width: 22, key_text_size: 20}
+      - {click: t9_b, popup: [zy_ㄍ, zy_ㄐ, zy_ㄞ, '2'], width: 22, key_text_size: 20}
+      - {click: t9_c, popup: [zy_ㄓ, zy_ㄗ, zy_ㄢ, zy_ㄦ, '3'], width: 22, key_text_size: 19}
+      - {click: sk_back, width: 17, key_text_size: 24}
+      - {click: '！', width: 17, key_text_size: 20}
+      - {click: t9_d, popup: [zy_ㄆ, zy_ㄊ, zy_ㄛ, '4'], width: 22, key_text_size: 20}
+      - {click: t9_e, popup: [zy_ㄎ, zy_ㄑ, zy_ㄟ, '5'], width: 22, key_text_size: 20}
+      - {click: t9_f, popup: [zy_ㄔ, zy_ㄘ, zy_ㄣ, zy_ㄧ, '6'], width: 22, key_text_size: 19}
+      - {click: sk_clear, width: 17, key_text_size: 18}
+      - {click: '…', width: 17, key_text_size: 20}
+      - {click: t9_g, popup: [zy_ㄇ, zy_ㄋ, zy_ㄜ, '7'], width: 22, key_text_size: 20}
+      - {click: t9_h, popup: [zy_ㄏ, zy_ㄒ, zy_ㄠ, zy_ㄡ, '8'], width: 22, key_text_size: 19}
+      - {click: t9_i, popup: [zy_ㄕ, zy_ㄙ, zy_ㄤ, zy_ㄨ, '9'], width: 22, key_text_size: 19}
+      - {click: '@', width: 17, key_text_size: 22}
+      - {click: '：', popup: ['、', '；', '「」{Left}', '～'], width: 17, key_text_size: 20, label_symbol: '、；「」'}
+      - {click: t9_j, popup: [zy_ㄈ, zy_ㄌ, zy_ㄝ, '*'], width: 22, key_text_size: 20}
+      - {click: tone_cycle, width: 22, key_text_size: 20}
+      - {click: t9_k, popup: [zy_ㄖ, zy_ㄥ, zy_ㄩ, '0'], width: 22, key_text_size: 20}
+      - {width: 17}
+      - {click: kb_number, long_click: kb_symbol, width: 12, key_text_size: 18, key_text_offset_y: 5}
+      - {click: sk_emoji, width: 11, key_text_size: 24}
+      - {click: '，', long_click: voice, width: 11, key_text_size: 20, key_text_offset_y: 4, label_symbol: ic@microphone, symbol_text_size: 13}
+      - {click: sk_space, swipe_left: kb_letter, swipe_right: kb_letter, width: 32, key_text_size: 16, key_text_offset_y: 6, label_symbol: 滑：英文　按住滑：游標}
+      - {click: '。', width: 17, key_text_size: 20}
+      - {click: Return, width: 17, key_text_size: 18}
+
+  t9_zhuyin_classic:
+    name: 九鍵注音・按鍵手機排列
+    author: 自製
+    ascii_mode: 0
+    reset_ascii_mode: true
+    lock: true
+    ascii_keyboard: letter
+    columns: 30
+    width: 22
+    height: 50
+    keys:
+      - {click: '？', width: 17, key_text_size: 20}
+      - {click: cl_a, popup: [zy_ㄅ, zy_ㄆ, zy_ㄇ, zy_ㄈ, '1'], width: 22, key_text_size: 19}
+      - {click: cl_b, popup: [zy_ㄉ, zy_ㄊ, zy_ㄋ, zy_ㄌ, '2'], width: 22, key_text_size: 19}
+      - {click: cl_c, popup: [zy_ㄍ, zy_ㄎ, zy_ㄏ, '3'], width: 22, key_text_size: 20}
+      - {click: sk_back, width: 17, key_text_size: 24}
+      - {click: '！', width: 17, key_text_size: 20}
+      - {click: cl_d, popup: [zy_ㄐ, zy_ㄑ, zy_ㄒ, '4'], width: 22, key_text_size: 20}
+      - {click: cl_e, popup: [zy_ㄓ, zy_ㄔ, zy_ㄕ, zy_ㄖ, '5'], width: 22, key_text_size: 19}
+      - {click: cl_f, popup: [zy_ㄗ, zy_ㄘ, zy_ㄙ, '6'], width: 22, key_text_size: 20}
+      - {click: sk_clear, width: 17, key_text_size: 18}
+      - {click: '…', width: 17, key_text_size: 20}
+      - {click: cl_g, popup: [zy_ㄚ, zy_ㄛ, zy_ㄜ, zy_ㄝ, '7'], width: 22, key_text_size: 19}
+      - {click: cl_h, popup: [zy_ㄞ, zy_ㄟ, zy_ㄠ, zy_ㄡ, '8'], width: 22, key_text_size: 19}
+      - {click: cl_i, popup: [zy_ㄢ, zy_ㄣ, zy_ㄤ, zy_ㄥ, zy_ㄦ, '9'], width: 22, key_text_size: 15}
+      - {click: '@', width: 17, key_text_size: 22}
+      - {click: '：', popup: ['、', '；', '「」{Left}', '～'], width: 17, key_text_size: 20, label_symbol: '、；「」'}
+      - {click: tone_cycle, width: 22, key_text_size: 20}
+      - {click: cl_j, popup: [zy_ㄧ, zy_ㄨ, zy_ㄩ, '0'], width: 22, key_text_size: 20}
+      - {click: '、', width: 22, key_text_size: 20}
+      - {width: 17}
+      - {click: kb_number, long_click: kb_symbol, width: 12, key_text_size: 18, key_text_offset_y: 5}
+      - {click: sk_emoji, width: 11, key_text_size: 24}
+      - {click: '，', long_click: voice, width: 11, key_text_size: 20, key_text_offset_y: 4, label_symbol: ic@microphone, symbol_text_size: 13}
+      - {click: sk_space, swipe_left: kb_letter, swipe_right: kb_letter, width: 32, key_text_size: 16, key_text_offset_y: 6, label_symbol: 滑：英文　按住滑：游標}
+      - {click: '。', width: 17, key_text_size: 20}
+      - {click: Return, width: 17, key_text_size: 18}
+
+  letter:
+    name: 英文
+    author: 自製
+    ascii_mode: 1
+    reset_ascii_mode: true
+    width: 10
+    height: 60
+    keys:
+      - {click: q, long_click: '1', width: 10}
+      - {click: w, long_click: '2', width: 10}
+      - {click: e, long_click: '3', width: 10}
+      - {click: r, long_click: '4', width: 10}
+      - {click: t, long_click: '5', width: 10}
+      - {click: y, long_click: '6', width: 10}
+      - {click: u, long_click: '7', width: 10}
+      - {click: i, long_click: '8', width: 10}
+      - {click: o, long_click: '9', width: 10}
+      - {click: p, long_click: '0', width: 10}
+      - {width: 5}
+      - {click: a, long_click: '@', width: 10}
+      - {click: s, long_click: '#', width: 10}
+      - {click: d, long_click: '$', width: 10}
+      - {click: f, long_click: '%', width: 10}
+      - {click: g, long_click: '&', width: 10}
+      - {click: h, long_click: '-', width: 10}
+      - {click: j, long_click: '+', width: 10}
+      - {click: k, long_click: '(', width: 10}
+      - {click: l, long_click: ')', width: 10}
+      - {width: 5}
+      - {click: Shift_L, double_click: Shift_lock, long_click: Shift_lock, label_symbol: ' ', width: 15, key_back_color: fn_back_color, key_text_color: fn_text_color}
+      - {click: z, long_click: '*', width: 10}
+      - {click: x, long_click: '"', width: 10}
+      - {click: c, long_click: ':', width: 10}
+      - {click: v, long_click: '''', width: 10}
+      - {click: b, long_click: '_', width: 10}
+      - {click: n, long_click: '!', width: 10}
+      - {click: m, long_click: '?', width: 10}
+      - {click: sk_back, width: 15, key_text_size: 20, key_back_color: fn_back_color, key_text_color: fn_text_color}
+      - {click: kb_back, width: 15, key_text_size: 16, key_back_color: fn_back_color, key_text_color: fn_text_color}
+      - {click: kb_number, width: 12, key_text_size: 16, key_back_color: fn_back_color, key_text_color: fn_text_color}
+      - {click: '/', popup: ['=', ';'], label_symbol: '= ;', width: 9}
+      - {click: sk_space_en, swipe_left: kb_back, swipe_right: kb_back, width: 27, key_text_size: 16, key_text_offset_y: 6, label_symbol: 滑：注音 按住：游標}
+      - {click: ',', long_click: voice, label_symbol: ic@microphone, symbol_text_size: 13, width: 9}
+      - {click: '.', long_click: '~', width: 13}
+      - {click: Return, width: 15, key_text_size: 15, key_back_color: enter_back_color, key_text_color: enter_text_color}
+
+  number:
+    name: 數字
+    author: 自製
+    ascii_mode: 1
+    reset_ascii_mode: true
+    width: 20
+    height: 60
+    keys:
+      - {click: '+', width: 12.5, key_back_color: fn_back_color, key_text_color: fn_text_color}
+      - {click: '-', width: 12.5, key_back_color: fn_back_color, key_text_color: fn_text_color}
+      - {click: '1', width: 20, key_text_size: 24}
+      - {click: '2', width: 20, key_text_size: 24}
+      - {click: '3', width: 20, key_text_size: 24}
+      - {click: sk_back, width: 15, key_text_size: 20, key_back_color: fn_back_color, key_text_color: fn_text_color}
+      - {click: '*', width: 12.5, key_back_color: fn_back_color, key_text_color: fn_text_color}
+      - {click: '/', width: 12.5, key_back_color: fn_back_color, key_text_color: fn_text_color}
+      - {click: '4', width: 20, key_text_size: 24}
+      - {click: '5', width: 20, key_text_size: 24}
+      - {click: '6', width: 20, key_text_size: 24}
+      - {click: '.', width: 15, key_text_size: 20, key_back_color: fn_back_color, key_text_color: fn_text_color}
+      - {click: '(', width: 12.5, key_back_color: fn_back_color, key_text_color: fn_text_color}
+      - {click: ')', width: 12.5, key_back_color: fn_back_color, key_text_color: fn_text_color}
+      - {click: '7', width: 20, key_text_size: 24}
+      - {click: '8', width: 20, key_text_size: 24}
+      - {click: '9', width: 20, key_text_size: 24}
+      - {click: ',', width: 15, key_text_size: 20, key_back_color: fn_back_color, key_text_color: fn_text_color}
+      - {click: kb_back, width: 25, key_text_size: 16, key_back_color: fn_back_color, key_text_color: fn_text_color}
+      - {click: ':', width: 20}
+      - {click: '0', width: 20, key_text_size: 24}
+      - {click: '#', long_click: '%', width: 20}
+      - {click: Return, width: 15, key_text_size: 15, key_back_color: enter_back_color, key_text_color: enter_text_color}
+
+  default:
+    import_preset: t9_zhuyin

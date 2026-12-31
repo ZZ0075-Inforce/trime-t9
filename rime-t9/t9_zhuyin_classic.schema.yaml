@@ -1,0 +1,117 @@
+# Rime schema
+# encoding: utf-8
+#
+# 傳統按鍵手機排列：ㄅㄆㄇㄈ ㄉㄊㄋㄌ ㄍㄎㄏ / ㄐㄑㄒ ㄓㄔㄕㄖ ㄗㄘㄙ / ㄚㄛㄜㄝ ㄞㄟㄠㄡ ㄢㄣㄤㄥㄦ / ㄧㄨㄩ
+
+schema:
+  schema_id: t9_zhuyin_classic
+  name: 九鍵注音・按鍵手機排列
+  version: "2027.01.2"
+  description: |
+    給同文輸入法（Trime）用的九鍵注音。
+    聲調可打可不打；長按按鍵可以指定是哪一個注音。
+    傳統按鍵手機排列：ㄅㄆㄇㄈ ㄉㄊㄋㄌ ㄍㄎㄏ / ㄐㄑㄒ ㄓㄔㄕㄖ ㄗㄘㄙ / ㄚㄛㄜㄝ ㄞㄟㄠㄡ ㄢㄣㄤㄥㄦ / ㄧㄨㄩ
+
+switches:
+  - name: ascii_mode
+    reset: 0
+    states: [ 中文, 英文 ]
+  - name: ascii_punct
+    states: [ ，。, ，． ]
+  - name: full_shape
+    states: [ 半形, 全形 ]
+
+engine:
+  processors:
+    - ascii_composer
+    - lua_processor@*t9_zhuyin_keys   # 聲調輪流鍵、清空鍵（SwiftKey 風格的鍵盤用）
+    - speller
+    - punctuator
+    - selector
+    - navigator
+    - express_editor
+  segmentors:
+    - ascii_segmentor
+    - abc_segmentor
+    - punct_segmentor
+    - fallback_segmentor
+  translators:
+    - punct_translator
+    - script_translator
+  filters:
+    - lua_filter@*t9_zhuyin_preedit   # 組字區顯示注音，不顯示內部代碼
+    - uniquifier
+
+speller:
+  alphabet: abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ;
+  initials: abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUV
+  finals: "WXYZ;"
+  delimiter: " "
+  algebra:
+    - xlit|ㄅㄆㄇㄈㄉㄊㄋㄌㄍㄎㄏㄐㄑㄒㄓㄔㄕㄖㄗㄘㄙㄚㄛㄜㄝㄞㄟㄠㄡㄢㄣㄤㄥㄦㄧㄨㄩˊˇˋ˙|lmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVXYZ;|   # 注音換成內部代碼（精確鍵）
+    - derive/^([l-zA-V]+)$/$1W/            # 一聲可以明確按 ˉ
+    - derive/^(.+)[W-Z;]$/$1/              # 聲調可以省略
+    # 每個位置都可以改用九宮格的鍵（a 到 k）
+    - derive/^[lmno]/a/
+    - derive/^[pqrs]/b/
+    - derive/^[tuv]/c/
+    - derive/^[wxy]/d/
+    - derive/^[zABC]/e/
+    - derive/^[DEF]/f/
+    - derive/^[GHIJ]/g/
+    - derive/^[KLMN]/h/
+    - derive/^[OPQRS]/i/
+    - derive/^[TUV]/j/
+    - derive/^(.)[lmno]/${1}a/
+    - derive/^(.)[pqrs]/${1}b/
+    - derive/^(.)[tuv]/${1}c/
+    - derive/^(.)[wxy]/${1}d/
+    - derive/^(.)[zABC]/${1}e/
+    - derive/^(.)[DEF]/${1}f/
+    - derive/^(.)[GHIJ]/${1}g/
+    - derive/^(.)[KLMN]/${1}h/
+    - derive/^(.)[OPQRS]/${1}i/
+    - derive/^(.)[TUV]/${1}j/
+    - derive/^(..)[lmno]/${1}a/
+    - derive/^(..)[pqrs]/${1}b/
+    - derive/^(..)[tuv]/${1}c/
+    - derive/^(..)[wxy]/${1}d/
+    - derive/^(..)[zABC]/${1}e/
+    - derive/^(..)[DEF]/${1}f/
+    - derive/^(..)[GHIJ]/${1}g/
+    - derive/^(..)[KLMN]/${1}h/
+    - derive/^(..)[OPQRS]/${1}i/
+    - derive/^(..)[TUV]/${1}j/
+
+translator:
+  dictionary: t9_zhuyin
+  prism: t9_zhuyin_classic
+  enable_completion: true        # 最後一個字還沒打完也先猜
+  enable_user_dict: true         # 學習你選過的字詞
+  contextual_suggestions: true   # 看前後文選字（需要下面的語法模型）
+  max_homophones: 7
+  max_homographs: 7
+  # max_sentences: 3             # 多給幾個整句候選（同文 3.3.13 的引擎有這個選項，我這邊沒測過，想試把最前面的 # 拿掉）
+  spelling_hints: 100
+  always_show_comments: true
+
+grammar:
+  language: zh-hant-t-essay-bgw
+  collocation_max_length: 5
+  collocation_min_length: 3
+  collocation_penalty: -13
+  non_collocation_penalty: -12
+  weak_collocation_penalty: -20
+  rear_penalty: -18
+
+punctuator:
+  import_preset: default
+
+editor:
+  bindings:
+    Return: commit_composition   # Enter 直接送出目前第一個候選
+    Shift+Return: commit_script_text
+    BackSpace: revert
+
+menu:
+  page_size: 9

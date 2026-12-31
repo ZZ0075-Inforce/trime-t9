@@ -31,6 +31,10 @@ open class GestureFrame(context: Context) : FrameLayout(context) {
     private var slideActivated = false
     private var swipeTriggered = false
 
+    // Set once a hold-to-slide key has been held for the long press timeout.
+    private var holdSlideReady = false
+    private var currentX = 0f
+
     private var longPressJob: Job? = null
     private var repeatJob: Job? = null
     private var doubleTapJob: Job? = null
@@ -62,6 +66,13 @@ open class GestureFrame(context: Context) : FrameLayout(context) {
 
     var isRepeatable = false
     var isSlideCursor = false
+
+    /**
+     * Slides only after the key was held for the long press timeout, so that a
+     * quick flick on the same key still triggers its swipe actions. Takes the
+     * place of the long press action of the key.
+     */
+    var isHoldSlideCursor = false
     var isSlideDelete = false
 
     var hasLongPress = false
@@ -90,11 +101,13 @@ open class GestureFrame(context: Context) : FrameLayout(context) {
                 startX = x
                 startY = y
                 lastX = startX
+                currentX = startX
                 startTime = SystemClock.elapsedRealtime()
 
                 isLongPressed = false
                 slideActivated = false
                 swipeTriggered = false
+                holdSlideReady = false
                 lastSwipeBehavior = KeyBehavior.CLICK
 
                 drawableHotspotChanged(x, y)
@@ -102,7 +115,7 @@ open class GestureFrame(context: Context) : FrameLayout(context) {
                 if (vibrateOnKeyPress) InputFeedbackManager.keyPressVibrate(this)
                 onPress?.invoke()
 
-                if (hasLongPress || isRepeatable || hasPopup) {
+                if (hasLongPress || isRepeatable || hasPopup || isHoldSlideCursor) {
                     startLongPressJob(currentTouchId)
                 }
 
@@ -112,6 +125,12 @@ open class GestureFrame(context: Context) : FrameLayout(context) {
             MotionEvent.ACTION_MOVE -> {
                 if (!isEnabled) return false
                 drawableHotspotChanged(x, y)
+                currentX = x
+
+                if (holdSlideReady) {
+                    slideAfterHold(x, y)
+                    return true
+                }
 
                 val dx = x - startX
                 val dy = y - startY
@@ -155,6 +174,12 @@ open class GestureFrame(context: Context) : FrameLayout(context) {
                 isPressed = false
                 if (vibrateOnKeyRelease) InputFeedbackManager.keyPressVibrate(this)
                 cancelJobs()
+
+                if (holdSlideReady && !slideActivated) {
+                    // Held without sliding: still a plain click, however long it took.
+                    dispatchBehavior(KeyBehavior.CLICK, false)
+                    return true
+                }
 
                 if (slideActivated) {
                     onSlide?.invoke(0, x, y)
@@ -211,6 +236,7 @@ open class GestureFrame(context: Context) : FrameLayout(context) {
                 isLongPressed = false
                 slideActivated = false
                 swipeTriggered = false
+                holdSlideReady = false
 
                 onCancel?.invoke()
                 return true
@@ -225,6 +251,15 @@ open class GestureFrame(context: Context) : FrameLayout(context) {
             delay(longPressTimeout.toLong())
             if (touchId != currentTouchId) return@launch
             if (swipeTriggered || slideActivated) return@launch
+
+            if (isHoldSlideCursor) {
+                // Count the steps from where the finger rests now.
+                lastX = currentX
+                holdSlideReady = true
+                if (vibrateOnKeyPress) InputFeedbackManager.keyPressVibrate(this@GestureFrame, true)
+                return@launch
+            }
+
             isLongPressed = true
 
             if (vibrateOnKeyPress) InputFeedbackManager.keyPressVibrate(this@GestureFrame, true)
@@ -235,6 +270,17 @@ open class GestureFrame(context: Context) : FrameLayout(context) {
                 performLongClick()
             }
         }
+    }
+
+    private fun slideAfterHold(x: Float, y: Float) {
+        val stepSize = slideStepSize.toFloat()
+        val step = getNStep(lastX, x, stepSize)
+        if (step == 0) return
+        slideActivated = true
+        // Keep the remainder, so a slow slide moves as far as a fast one.
+        lastX += step * stepSize
+        val direction = if (step > 0) 1 else -1
+        repeat(abs(step)) { onSlide?.invoke(direction, x, y) }
     }
 
     private fun startRepeatJob() {

@@ -150,6 +150,7 @@ class AppPrefs(
             const val REPEAT_INTERVAL = "key_repeat_interval"
             const val DOUBLE_TAP_TIMEOUT = "key_double_tap_timeout"
             const val SLIDE_STEP_SIZE = "key_slide_step_size"
+            const val KEYBOARD_HEIGHT_PERCENT = "keyboard_height_percent"
 
             const val HOOK_CTRL_A = "hook_ctrl_a"
             const val HOOK_CTRL_CV = "hook_ctrl_cv"
@@ -171,6 +172,16 @@ class AppPrefs(
             WIDE(R.string.wide_or_landscape),
             ALWAYS(R.string.always),
         }
+
+        val heightPercent = int(
+            R.string.keyboard_height_percent,
+            KEYBOARD_HEIGHT_PERCENT,
+            100,
+            60,
+            160,
+            "%",
+            5,
+        )
 
         val landscapeMode = enum(R.string.enable_landscape_mode, LANDSCAPE_MODE, LandscapeMode.NEVER)
         val splitSpacePercent = int(

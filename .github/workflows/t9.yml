@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: T9 build
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+env:
+  CI_NAME: T9 build
+  BUILD_VERSION_NAME: 3.3.13-t9.1
+jobs:
+  test:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: gradle
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
+      - name: Code style
+        run: ./gradlew spotlessCheck
+        continue-on-error: true
+      - name: Unit tests
+        run: ./gradlew :app:testDebugUnitTest --continue
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: test-results
+          path: app/build/test-results/testDebugUnitTest/*.xml
+  apk:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    env:
+      BUILD_ABI: arm64-v8a
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: gradle
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools cmake;4.1.2'
+      # 沒有簽章金鑰，產出的是未簽署的 APK，簽好才能安裝。
+      - name: Build
+        run: make release
+      - uses: actions/upload-artifact@v7
+        with:
+          name: trime-t9-arm64-unsigned
+          path: app/build/outputs/apk/release/*.apk

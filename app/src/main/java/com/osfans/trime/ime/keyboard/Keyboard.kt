@@ -100,6 +100,9 @@ class Keyboard(
     val isLock = selfConfig?.lock ?: false // 切換程序時記憶鍵盤
     val asciiKeyboard: String? = selfConfig?.asciiKeyboard // 英文鍵盤
 
+    /** User scale on top of the height the theme asks for. */
+    private val heightPercent by AppPrefs.defaultInstance().keyboard.heightPercent
+
     val keyboardHeight: Int =
         resolvePositive(
             selfConfig?.let {
@@ -110,7 +113,7 @@ class Keyboard(
                 theme.style.keyboardHeightLand,
                 context.isLandscapeMode(),
             ),
-        ) { context.dp(it) }
+        ) { context.dp(it) * heightPercent / 100 }
 
     private val expandKeypressArea: Boolean by AppPrefs.defaultInstance().keyboard.expandKeypressArea
 

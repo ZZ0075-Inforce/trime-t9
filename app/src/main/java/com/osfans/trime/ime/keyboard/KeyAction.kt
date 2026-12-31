@@ -44,6 +44,8 @@ class KeyAction(
         private set
     var isSlideCursor = false
         private set
+    var isHoldSlideCursor = false
+        private set
     var isSlideDelete = false
         private set
 
@@ -191,6 +193,7 @@ class KeyAction(
                     isRepeatable = preset.repeatable
                     isFunctional = preset.functional
                     isSlideCursor = preset.slideCursor
+                    isHoldSlideCursor = preset.holdSlideCursor
                     isSlideDelete = preset.slideDelete
                     states = preset.states
 

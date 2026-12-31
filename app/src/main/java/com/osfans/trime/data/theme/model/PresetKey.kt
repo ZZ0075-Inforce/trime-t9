@@ -21,6 +21,7 @@ data class PresetKey(
     val sticky: Boolean = false,
     val repeatable: Boolean = false,
     val slideCursor: Boolean = false,
+    val holdSlideCursor: Boolean = false,
     val slideDelete: Boolean = false,
     val functional: Boolean = false,
     @Serializable(with = LenientStringListSerializer::class)

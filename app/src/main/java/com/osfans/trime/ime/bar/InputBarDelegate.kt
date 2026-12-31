@@ -9,6 +9,7 @@ import android.os.Build
 import android.util.Size
 import android.view.ContextThemeWrapper
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InlineSuggestion
@@ -171,7 +172,25 @@ class InputBarDelegate(override val di: DI) :
         evalAlwaysUiState()
     }
 
+    /** Swiping down on the candidates opens the full page, swiping up closes it. */
+    private val candidateSwipeListener by lazy {
+        CandidateSwipeListener(ViewConfiguration.get(context).scaledTouchSlop * 2) { down ->
+            when (unrollButtonStateMachine.currentState) {
+                UnrollButtonStateMachine.State.ClickToAttachWindow -> if (down) {
+                    windowManager.attachWindow(FlexboxUnrolledCandidateWindow(di))
+                }
+
+                UnrollButtonStateMachine.State.ClickToDetachWindow -> if (!down) {
+                    windowManager.attachWindow(KeyboardWindow)
+                }
+
+                UnrollButtonStateMachine.State.Hidden -> {}
+            }
+        }
+    }
+
     private val candidateUi by lazy {
+        candidate.view.addOnItemTouchListener(candidateSwipeListener)
         CandidateUi(context, scope, candidate.view).apply {
             unrollButton.apply {
                 onSwipe = swipeDownHideKeyboardCallback
