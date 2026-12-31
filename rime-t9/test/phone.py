@@ -1,0 +1,177 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""在 Android 模擬器上安裝 APK，照鍵盤位置實際點按，檢查打出來的字並截圖。"""
+import base64, io, re, subprocess, sys, time
+from PIL import Image
+
+PKG = "com.osfans.trime.t9"
+IME = f"{PKG}/com.osfans.trime.ime.core.TrimeInputMethodService"
+D = 2.625  # density 420
+results, shots = [], []
+
+
+def adb(*a, ok=False, binary=False):
+    p = subprocess.run(["adb", *a], capture_output=True, timeout=120)
+    if p.returncode and not ok:
+        print("adb", a, p.stdout[-500:], p.stderr[-500:])
+    return p.stdout if binary else p.stdout.decode("utf8", "replace")
+
+
+def sh(c, ok=False):
+    return adb("shell", c, ok=ok)
+
+
+def shot(name):
+    im = Image.open(io.BytesIO(adb("exec-out", "screencap", "-p", binary=True))).convert("RGB")
+    shots.append((name, im))
+    return im
+
+
+def bounds(im):
+    """鍵盤底色是 #141414，從下往上找到輸入法區域的頂端和底端。"""
+    dark = lambda p: all(abs(c - 0x14) <= 2 for c in p)
+    rows = [y for y in range(im.height) if dark(im.getpixel((3, y))) and dark(im.getpixel((im.width - 4, y)))]
+    top = min(rows, default=im.height - 400)
+    print("輸入法頂端", top, "底端列數", len(rows))
+    return top + round(44 * D), top + round((44 + 250) * D)
+
+
+def text():
+    for _ in range(3):
+        sh("uiautomator dump /sdcard/u.xml", ok=True)
+        x = sh("cat /sdcard/u.xml")
+        m = re.findall(r'text="([^"]*)"[^>]*class="android.widget.EditText"', x)
+        if m:
+            return m[0]
+        time.sleep(1)
+    return None
+
+
+def check(name, got, want):
+    good = got == want
+    results.append(good)
+    print(("通過" if good else "失敗"), name, "得到", repr(got), "應為", repr(want), flush=True)
+
+
+# ---- 安裝與設定 ----
+print(adb("install", "-r", sys.argv[1]))
+adb("root"); time.sleep(3); adb("wait-for-device")
+sh(f"am start -n {PKG}/com.osfans.trime.ui.main.MainActivity"); time.sleep(6)
+sh(f"am force-stop {PKG}")
+uid = re.search(r"userId=(\d+)|uid=(\d+)", sh(f"dumpsys package {PKG}"))
+uid = next(g for g in uid.groups() if g)
+ext = f"/data/media/0/Android/data/{PKG}/files/rime"
+sh(f"mkdir -p {ext}/lua")
+for f in ("t9_zhuyin.schema.yaml", "t9_zhuyin_classic.schema.yaml", "t9_zhuyin_app.trime.yaml", "lua/t9_zhuyin_keys.lua", "lua/t9_zhuyin_preedit.lua"):
+    adb("push", f"rime-t9/{f}", f"{ext}/{f}")
+adb("push", "rime-t9/test/t9_zhuyin.dict.yaml", f"{ext}/t9_zhuyin.dict.yaml")
+open("/tmp/default.custom.yaml", "w").write("patch:\n  schema_list:\n    - schema: t9_zhuyin\n")
+adb("push", "/tmp/default.custom.yaml", f"{ext}/default.custom.yaml")
+sh(f"chown -R {uid}:1078 {ext}; chmod -R 2770 {ext}")
+prefs = f"""<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+<string name="profile_data_storage_mode">APP_STORAGE</string>
+<string name="selected_theme">t9_zhuyin_app</string>
+</map>
+"""
+open("/tmp/p.xml", "w").write(prefs)
+for base in (f"/data/user/0/{PKG}", f"/data/user_de/0/{PKG}"):
+    sh(f"mkdir -p {base}/shared_prefs")
+    adb("push", "/tmp/p.xml", f"{base}/shared_prefs/{PKG}_preferences.xml")
+    sh(f"chown -R {uid}:{uid} {base}/shared_prefs; restorecon -R {base}/shared_prefs")
+adb("logcat", "-c")
+sh(f"am start -n {PKG}/com.osfans.trime.ui.main.MainActivity"); time.sleep(25)
+shot("app")
+print(sh(f"ime enable {IME}"), sh(f"ime set {IME}"))
+sh("settings put secure show_ime_with_hard_keyboard 1")
+for start in ("am start -a android.settings.APP_SEARCH_SETTINGS", "am start -a android.intent.action.SENDTO -d sms:5551234", "am start -a android.intent.action.INSERT -t vnd.android.cursor.dir/contact"):
+    print(sh(start, ok=True)); time.sleep(8)
+    im = shot("idle")
+    if text() is not None:
+        print("輸入欄在", start); break
+print("目前輸入法", sh("settings get secure default_input_method"))
+top, bottom = bounds(im)
+print("鍵盤範圍", top, bottom, "螢幕", im.size)
+W, H = im.width, bottom - top
+COL = {0: 8.5, 1: 28, 2: 50, 3: 72, 4: 91.5}
+xy = lambda px, row: (round(W * px / 100), round(top + H * (row + .5) / 5))
+KEY = {k: xy(COL[c], r) for k, (r, c) in {
+    "ㄅ": (0, 1), "ㄍ": (0, 2), "ㄓ": (0, 3), "del": (0, 4), "ㄆ": (1, 1), "ㄎ": (1, 2), "ㄔ": (1, 3), "clear": (1, 4),
+    "ㄇ": (2, 1), "ㄏ": (2, 2), "ㄕ": (2, 3), "@": (2, 4), "：": (3, 0), "ㄈ": (3, 1), "tone": (3, 2), "ㄖ": (3, 3)}.items()}
+KEY.update({"123": xy(6, 4), "emoji": xy(17.5, 4), "，": xy(28.5, 4), "space": xy(50, 4), "。": xy(74.5, 4), "enter": xy(91.5, 4)})
+qy = lambda px, row: (round(W * px / 100), round(top + H * (row + .5) / 4))
+for i, c in enumerate("qwertyuiop"): KEY[c] = qy(5 + 10 * i, 0)
+for i, c in enumerate("asdfghjkl"): KEY[c] = qy(10 + 10 * i, 1)
+KEY["shift"] = qy(7.5, 2)
+GROUP = {z: g for g, zs in {"ㄅ": "ㄅㄉㄚ", "ㄍ": "ㄍㄐㄞ", "ㄓ": "ㄓㄗㄢㄦ", "ㄆ": "ㄆㄊㄛ", "ㄎ": "ㄎㄑㄟ", "ㄔ": "ㄔㄘㄣㄧ", "ㄇ": "ㄇㄋㄜ", "ㄏ": "ㄏㄒㄠㄡ", "ㄕ": "ㄕㄙㄤㄨ", "ㄈ": "ㄈㄌㄝ", "ㄖ": "ㄖㄥㄩ"}.items() for z in zs}
+TONES = {"ˇ": 1, "ˋ": 2, "ˊ": 3, "˙": 4}
+
+
+def tap(*names):
+    for n in names:
+        sh("input tap %d %d" % KEY[n]); time.sleep(.25)
+
+
+def zhuyin(s):
+    """照 SwiftKey 的打法：一聲按空白，其他按聲調鍵。"""
+    for c in s:
+        if c in TONES: tap(*["tone"] * TONES[c])
+        elif c == "ˉ": tap("space")
+        else: tap(GROUP[c])
+
+
+def swipe(n, dx, dy=0, ms=120):
+    x, y = KEY[n] if isinstance(n, str) else n
+    sh(f"input swipe {x} {y} {x + dx} {y + dy} {ms}"); time.sleep(1.2)
+
+
+def hold_slide(n, dx):
+    x, y = KEY[n]
+    c = [f"input motionevent DOWN {x} {y}", "sleep 0.6"] + [f"input motionevent MOVE {x + dx * i // 8} {y}" for i in range(1, 9)] + [f"input motionevent UP {x + dx} {y}"]
+    sh("; ".join(c)); time.sleep(.6)
+
+
+def wipe():
+    tap("clear"); sh("input keyevent KEYCODE_MOVE_END"); sh("for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do input keyevent 67; done"); time.sleep(.5)
+
+
+# ---- 實際操作 ----
+def drive():
+    global x, y
+    wipe(); zhuyin("ㄋㄧˇㄏㄠˇ"); shot("你好"); tap("space"); time.sleep(.5); check("你好，空白選字", text(), "你好")
+    wipe(); zhuyin("ㄐㄧㄣˉㄊㄧㄢˉ"); shot("今天"); tap("space"); time.sleep(.5); check("一聲按空白", text(), "今天")
+    shot("before-slide"); hold_slide("space", -130); tap("，"); time.sleep(.5); got = text()
+    print("按住空白往左滑 130 像素後插入逗號：", got); results.append(got in ("，今天", "今，天")); print("通過" if results[-1] else "失敗", "按住空白滑動移游標")
+    wipe(); tap("ㄅ", "space"); shot("注音符號")
+    tap("clear"); zhuyin("ㄕ"); time.sleep(.5); im0 = shot("候選"); swipe((W // 3, top - round(22 * D)), 20, 400, 200); im1 = shot("候選展開")
+    results.append(list(im0.crop((0, top + 20, W, bottom)).getdata()) != list(im1.crop((0, top + 20, W, bottom)).getdata())); print("通過" if results[-1] else "失敗", "候選列往下滑展開")
+    sh(f"input tap {W - 50} {top - round(22 * D)}"); time.sleep(1); shot("候選收起")
+    wipe(); swipe("space", -200); shot("英文"); tap("a", "b") if "b" in KEY else tap("a"); tap("shift", "s"); time.sleep(.3)
+    x, y = KEY["shift"]; sh(f"input tap {x} {y} & sleep 0.12; input tap {x} {y}"); time.sleep(.5); shot("大寫鎖定"); tap("d", "f"); time.sleep(.5)
+    check("英文、單次大寫、鎖定大寫", text(), "aSDF")
+    swipe("space", 200); shot("回注音"); wipe(); zhuyin("ㄨㄛˇ"); tap("space"); time.sleep(.5); check("滑回注音再打", text(), "我")
+    sh(f"input tap {round(22 * D)} {top - round(22 * D)}"); time.sleep(1.5); shot("剪貼簿")
+    sh(f"input tap {round(22 * D)} {top - round(22 * D)}"); time.sleep(1); sh(f"input tap {W - round(22 * D)} {top - round(22 * D)}"); time.sleep(1.5); shot("選單")
+    sh("input keyevent 4"); time.sleep(1)
+
+try:
+    drive()
+except Exception as e:
+    import traceback; traceback.print_exc(); results.append(False)
+
+log = adb("logcat", "-d")
+crash = [l for l in log.splitlines() if "FATAL EXCEPTION" in l or ("AndroidRuntime" in l and PKG in l) or "Fatal signal" in l]
+print("當機記錄", len(crash)); print("\n".join(crash[:20]))
+print("\n".join(l for l in log.splitlines() if re.search(r"(?i)rime|lua|theme", l) and re.search(r" [EF] ", l))[:4000])
+print(f"通過 {sum(results)} / {len(results)}")
+# 截圖縮小後拼成一張，寫進記錄
+w = 300
+ims = [i.resize((w, i.height * w // i.width)) for _, i in shots]
+sheet = Image.new("RGB", (w * 6 + 50, (ims[0].height + 10) * ((len(ims) + 5) // 6)), "white")
+for k, i in enumerate(ims): sheet.paste(i, ((w + 10) * (k % 6), (i.height + 10) * (k // 6)))
+b = io.BytesIO(); sheet.save(b, "JPEG", quality=70)
+print("截圖順序", [n for n, _ in shots]); s = base64.b64encode(b.getvalue()).decode()
+for i in range(0, len(s), 4000): print("IMG:" + s[i:i + 4000])
+key = next(i for n, i in shots if n == "今天").crop((0, top - round(80 * D), W, bottom)); b = io.BytesIO(); key.save(b, "JPEG", quality=80); s = base64.b64encode(b.getvalue()).decode()
+for i in range(0, len(s), 4000): print("KEY:" + s[i:i + 4000])
+sys.exit(0 if all(results) and not crash else 1)

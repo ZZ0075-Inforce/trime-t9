@@ -64,6 +64,8 @@ android {
                         keyPassword = project.signKeyPwd
                     }
                 }
+                    // The virtual-phone test installs the release build with a throwaway key.
+                    ?: signingConfigs.getByName("debug").takeIf { System.getenv("T9_TEST_SIGNING") == "1" }
 
             resValue("string", "trime_app_name", "@string/app_name_release")
         }

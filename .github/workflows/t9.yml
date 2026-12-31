@@ -30,6 +30,18 @@ jobs:
         continue-on-error: true
       - name: Unit tests
         run: ./gradlew :app:testDebugUnitTest --continue
+      - name: Test figures
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as E
+          t = dict(tests=0, failures=0, errors=0, skipped=0)
+          for p in glob.glob('app/build/test-results/testDebugUnitTest/*.xml'):
+              r = E.parse(p).getroot()
+              for k in t: t[k] += int(r.get(k))
+              if 'T9' in p: print(r.get('name'), r.get('tests'), 'failures', r.get('failures'))
+          print('TOTAL', t)
+          PY
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -59,3 +71,45 @@ jobs:
         with:
           name: trime-t9-arm64-unsigned
           path: app/build/outputs/apk/release/*.apk
+  phone:
+    # 在虛擬手機上安裝，實際點按鍵盤
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    env:
+      BUILD_ABI: x86_64
+      T9_TEST_SIGNING: "1"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - uses: actions/cache@v6
+        id: apk
+        with:
+          path: phone-apk
+          key: phone-apk-${{ hashFiles('app/build.gradle.kts', 'app/src/main/java/**', 'app/src/main/res/**', 'app/src/main/jni/CMakeLists.txt', 'gradle/libs.versions.toml') }}
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: gradle
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools emulator cmake;4.1.2 system-images;android-34;default;x86_64'
+      - name: Build
+        if: steps.apk.outputs.cache-hit != 'true'
+        run: |
+          make release
+          mkdir -p phone-apk
+          cp app/build/outputs/apk/release/*x86_64*.apk phone-apk/t9.apk
+      - name: Try it on a virtual phone
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          python3 -m pip install --break-system-packages pillow
+          echo no | avdmanager create avd -n t9 -k 'system-images;android-34;default;x86_64' -d pixel_6
+          "$ANDROID_HOME/emulator/emulator" -avd t9 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot &
+          adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          adb shell wm size 1080x2400; adb shell wm density 420
+          adb shell settings put global window_animation_scale 0
+          sleep 10
+          python3 rime-t9/test/phone.py phone-apk/t9.apk
