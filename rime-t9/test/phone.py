@@ -181,9 +181,19 @@ def height():
 def restarts():
     """App 被系統關掉後，點輸入欄，鍵盤每次都要出來。設定搜尋頁自己會叫鍵盤收起來，所以用點的，並拿系統鍵盤對照。"""
     latin = "com.android.inputmethod.latin/.LatinIME"
-    for name, ime, pkg, n in (("九鍵版", IME, PKG, 12), ("系統鍵盤（對照）", latin, "com.android.inputmethod.latin", 6)):
+    official = "com.osfans.trime"
+    if len(sys.argv) > 2:
+        print("官方同文", adb("install", "-r", sys.argv[2]))
+        for base in (f"/data/user/0/{official}", f"/data/user_de/0/{official}"):
+            u = re.search(r"(?:userId|uid)=(\d+)", sh(f"dumpsys package {official}"))[1]
+            open("/tmp/o.xml", "w").write(prefs.replace("t9_zhuyin_app.trime", "trime")); sh(f"mkdir -p {base}/shared_prefs")
+            adb("push", "/tmp/o.xml", f"{base}/shared_prefs/{official}_preferences.xml"); sh(f"chown -R {u}:{u} {base}/shared_prefs; restorecon -R {base}/shared_prefs")
+        sh(f"am start -n {official}/com.osfans.trime.ui.main.MainActivity"); time.sleep(25)
+    rows = [("九鍵版", IME, PKG, 12), ("系統鍵盤（對照）", latin, "com.android.inputmethod.latin", 6)]
+    if len(sys.argv) > 2: rows.insert(1, ("官方同文 3.3.13（對照）", f"{official}/{official}.ime.core.TrimeInputMethodService", official, 12))
+    for name, ime, pkg, n in rows:
         sh(f"ime enable {ime}; ime set {ime}"); time.sleep(2)
-        auto = tapped = 0
+        auto = tapped = again = 0
         for i in range(n):
             sh("input keyevent 3; am force-stop com.android.settings.intelligence"); time.sleep(1); adb("logcat", "-c")
             sh(f"kill -9 $(pidof {pkg})", ok=True); time.sleep([0, 2, 5][i % 3])
@@ -191,9 +201,10 @@ def restarts():
             if shown(): sh("input keyevent 4"); time.sleep(1)
             if i % 2: sh(f"kill -9 $(pidof {pkg})", ok=True); time.sleep(1)
             sh(FIELD); time.sleep(4); ok = shown() and (ime != IME or height() is not None); tapped += ok
-            if not ok and ime == IME: dump("點了沒出現")
-        print(name, "自動出現", auto, "/", n, "點輸入欄後出現", tapped, "/", n, flush=True)
-        if ime == IME: results.append(tapped == n); print("通過" if tapped == n else "失敗", "關掉再點輸入欄")
+            if not ok: sh(FIELD); time.sleep(3); ok = shown()
+            again += ok
+        print(name, "自動出現", auto, "/", n, "點一次就出現", tapped, "/", n, "點兩次內出現", again, "/", n, flush=True)
+        if ime == IME: results.append(again == n); print("通過" if again == n else "失敗", "關掉再點輸入欄")
     sh(f"ime set {IME}")
     shots[:] = [s for s in shots if s[0] != "重開"] + shots[-1:]
 

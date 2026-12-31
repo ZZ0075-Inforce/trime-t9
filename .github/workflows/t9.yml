@@ -93,7 +93,50 @@ jobs:
         with:
           name: ${{ env.APK_NAME }}
           path: app/build/outputs/apk/release/*.apk
+  official:
+    # 對照組：未修改的 3.3.13，只給虛擬手機測試用
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    env:
+      BUILD_ABI: x86_64
+      BUILD_VERSION_NAME: 3.3.13
+    steps:
+      - uses: actions/cache/restore@v6
+        id: apk
+        with:
+          path: official-apk
+          key: official-apk-7a345ee
+      - uses: actions/checkout@v7
+        if: steps.apk.outputs.cache-hit != 'true'
+        with:
+          ref: 7a345ee39c3e244e5a0765e43d5283c6facc79b3
+          path: src
+          submodules: recursive
+      - uses: actions/setup-java@v6
+        if: steps.apk.outputs.cache-hit != 'true'
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: android-actions/setup-android@v4
+        if: steps.apk.outputs.cache-hit != 'true'
+        with:
+          packages: 'platform-tools cmake;4.1.2'
+      - name: Build
+        if: steps.apk.outputs.cache-hit != 'true'
+        run: |
+          (cd src && make release)
+          mkdir -p official-apk
+          keytool -genkeypair -keystore /tmp/test.jks -storepass android -keypass android -alias test -keyalg RSA -validity 30 -dname CN=test
+          S=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$S/zipalign" -p 4 src/app/build/outputs/apk/release/*x86_64*.apk /tmp/a.apk
+          "$S/apksigner" sign --ks /tmp/test.jks --ks-pass pass:android --out official-apk/official.apk /tmp/a.apk
+      - uses: actions/cache/save@v6
+        if: steps.apk.outputs.cache-hit != 'true'
+        with:
+          path: official-apk
+          key: official-apk-7a345ee
   phone:
+    needs: official
     # 在虛擬手機上安裝，實際點按鍵盤
     runs-on: ubuntu-26.04
     timeout-minutes: 90
@@ -128,6 +171,10 @@ jobs:
         with:
           path: phone-apk
           key: ${{ steps.apk.outputs.cache-primary-key }}
+      - uses: actions/cache/restore@v6
+        with:
+          path: official-apk
+          key: official-apk-7a345ee
       - name: Try it on a virtual phone
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -139,4 +186,4 @@ jobs:
           adb shell wm size 1080x2400; adb shell wm density 420
           adb shell settings put global window_animation_scale 0
           sleep 10
-          python3 rime-t9/test/phone.py phone-apk/t9.apk
+          python3 rime-t9/test/phone.py phone-apk/t9.apk official-apk/official.apk
