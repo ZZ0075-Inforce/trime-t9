@@ -156,6 +156,46 @@ def wipe():
 
 
 # ---- 實際操作 ----
+def dump(tag, since=None):
+    log = adb("logcat", "-d", "-v", "time")
+    pid = sh(f"pidof {PKG}", ok=True).strip()
+    keep = [l for l in log.splitlines() if PKG in l or "AndroidRuntime" in l or re.search(r"(?i)exception|InputMethodManagerService|ImeTracker", l) or (pid and f"({pid:>5})" in l)]
+    print(tag, "pid", pid); print("\n".join(l[:300] for l in keep[-150:]))
+
+
+def height():
+    r = re.findall(r"touchable region|mInputShown=(\w+)", sh("dumpsys input_method"))
+    im = shot("重開")
+    return min((y for y in range(im.height) if all(abs(c - 0x14) <= 2 for c in im.getpixel((3, y))) and all(abs(c - 0x14) <= 2 for c in im.getpixel((im.width - 4, y)))), default=None)
+
+
+def restarts():
+    """App 被系統關掉再開輸入欄，鍵盤每次都要出來。"""
+    bad = 0
+    for i in range(10):
+        sh("input keyevent 3"); time.sleep(1)
+        if i % 2: sh("am force-stop com.android.settings; am force-stop com.android.settings.intelligence")
+        adb("logcat", "-c")
+        sh(f"am kill {PKG}; kill -9 $(pidof {PKG})", ok=True); time.sleep([0, 1, 3, 6, 10][i // 2])
+        sh("am start -a android.settings.APP_SEARCH_SETTINGS")
+        t = time.time(); h = None
+        while time.time() - t < 20 and h is None:
+            time.sleep(1); h = height()
+        print("第", i + 1, "次重開，鍵盤頂端", h, "約", round(time.time() - t), "秒", flush=True)
+        if h is None: bad += 1; dump("沒有出現")
+    shots[:] = [s for s in shots if s[0] != "重開"] + shots[-1:]
+    results.append(bad == 0); print("通過" if not bad else "失敗", "重開 10 次，沒出現的次數", bad)
+
+
+def percent():
+    a = height()
+    x = sh(f"cat /data/user/0/{PKG}/shared_prefs/{PKG}_preferences.xml").replace("</map>", '<int name="keyboard_height_percent" value="130" />\n</map>')
+    open("/tmp/p.xml", "w").write(x); sh(f"am force-stop {PKG}"); put_prefs(); sh(f"ime enable {IME}; ime set {IME}")
+    sh("input keyevent 3; am start -a android.settings.APP_SEARCH_SETTINGS"); time.sleep(8); b = height()
+    want = round(250 * D * .3); good = a and b and abs((a - b) - want) <= 8; results.append(bool(good))
+    print("通過" if good else "失敗", "鍵盤高度 130%：增加", a and b and a - b, "像素，應為", want)
+
+
 def drive():
     global x, y
     wipe(); zhuyin("ㄋㄧˇㄏㄠˇ"); shot("你好"); tap("space"); time.sleep(.5); check("你好，空白選字", text(), "你好")
@@ -163,7 +203,9 @@ def drive():
     shot("before-slide"); hold_slide("space", -130); tap("，"); time.sleep(.5); got = text()
     print("按住空白往左滑 130 像素後插入逗號：", got); results.append(got in ("，今天", "今，天")); print("通過" if results[-1] else "失敗", "按住空白滑動移游標")
     wipe(); tap("ㄅ", "space"); shot("注音符號")
-    tap("clear"); zhuyin("ㄕ"); time.sleep(.5); im0 = shot("候選"); swipe((W // 3, top - round(22 * D)), 20, 400, 200); im1 = shot("候選展開")
+    tap("clear"); x, y = KEY["ㄍ"]; sh(f"input swipe {x} {y} {x} {y} 700"); time.sleep(.6); shot("長按")
+    sh(f"input tap {x} {y - 160}"); time.sleep(.5); tap("space"); time.sleep(.5); shot("長按後"); wipe()
+    zhuyin("ㄕ"); time.sleep(.5); im0 = shot("候選"); swipe((W // 3, top - round(22 * D)), 20, 400, 200); im1 = shot("候選展開")
     results.append((im0.crop((0, top + 20, W, bottom)).tobytes()) != (im1.crop((0, top + 20, W, bottom)).tobytes())); print("通過" if results[-1] else "失敗", "候選列往下滑展開")
     sh(f"input tap {W - 50} {top - round(22 * D)}"); time.sleep(1); shot("候選收起")
     wipe(); swipe("space", -200); shot("英文"); tap("a", "b") if "b" in KEY else tap("a"); tap("shift", "s"); time.sleep(.3)
@@ -175,7 +217,7 @@ def drive():
     sh("input keyevent 4"); time.sleep(1)
 
 try:
-    drive()
+    drive(); restarts(); percent()
 except Exception as e:
     import traceback; traceback.print_exc(); results.append(False)
 
