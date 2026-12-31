@@ -72,7 +72,7 @@ sh(f"chown -R {uid}:1078 {ext}; chmod -R 2770 {ext}")
 prefs = f"""<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
 <map>
 <string name="profile_data_storage_mode">APP_STORAGE</string>
-<string name="selected_theme">t9_zhuyin_app</string>
+<string name="selected_theme">t9_zhuyin_app.trime</string>
 </map>
 """
 open("/tmp/p.xml", "w").write(prefs)
@@ -89,8 +89,8 @@ put_prefs()
 adb("logcat", "-c")
 sh(f"am start -n {PKG}/com.osfans.trime.ui.main.MainActivity"); time.sleep(25)
 shot("app")
-# 第一次啟動時主題還沒部署，App 會改回預設主題；部署完再選一次，和使用者手動選主題一樣
-sh(f"am force-stop {PKG}"); time.sleep(2); put_prefs()
+sh(f"am force-stop {PKG}"); time.sleep(2)
+print(sh(f"grep theme /data/user/0/{PKG}/shared_prefs/{PKG}_preferences.xml"))
 sh(f"am start -n {PKG}/com.osfans.trime.ui.main.MainActivity"); time.sleep(8)
 print(sh(f"ime enable {IME}"), sh(f"ime set {IME}"))
 sh("settings put secure show_ime_with_hard_keyboard 1")
