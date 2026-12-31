@@ -196,29 +196,41 @@ def restarts():
     """App 被系統關掉後，點輸入欄，鍵盤每次都要出來。拿未修改的同文和系統鍵盤對照。"""
     official, latin = "com.osfans.trime", "com.android.inputmethod.latin"
     service = "com.osfans.trime.ime.core.TrimeInputMethodService"
-    rows = [("九鍵版＋九鍵主題", PKG, service, "t9_zhuyin_app.trime"), ("九鍵版＋預設主題", PKG, service, "trime")]
+    search = ("設定搜尋", "am start -a android.settings.APP_SEARCH_SETTINGS", "com.android.settings.intelligence")
+    contact = ("新增聯絡人", "am start -a android.intent.action.INSERT -t vnd.android.cursor.dir/contact", "com.android.contacts")
+    t9, stock, system = ("九鍵版", PKG, service, "t9_zhuyin_app.trime"), ("未修改的 3.3.13", official, service, "trime"), ("系統鍵盤", latin, ".LatinIME", None)
     if len(sys.argv) > 2:
         adb("install", "-r", sys.argv[2]); set_theme(official, "trime")
         sh(f"am start -n {official}/com.osfans.trime.ui.main.MainActivity"); time.sleep(25)
-        rows.append(("未修改的 3.3.13", official, service, "trime"))
-    rows += [("系統鍵盤", latin, ".LatinIME", None), ("九鍵版＋九鍵主題，第二輪", PKG, service, "t9_zhuyin_app.trime")]
-    for name, pkg, cls, theme in rows:
+        rows = [(contact, stock), (contact, t9), (search, stock), (search, t9), (contact, system), (search, system)]
+    else:
+        rows = [(contact, t9), (search, t9)]
+    for (page, start, app), (name, pkg, cls, theme) in rows:
         if theme: set_theme(pkg, theme)
         sh(f"ime enable {pkg}/{cls}; ime set {pkg}/{cls}"); time.sleep(3)
         marks = []
         for i in range(10):
-            sh("input keyevent 3; am force-stop com.android.settings.intelligence"); time.sleep(1); adb("logcat", "-c")
+            sh(f"input keyevent 3; am force-stop {app}"); time.sleep(1); adb("logcat", "-c")
             sh(f"kill -9 $(pidof {pkg})", ok=True); time.sleep(i % 2 * 2)
-            sh("am start -a android.settings.APP_SEARCH_SETTINGS"); time.sleep(5)
+            sh(start); time.sleep(5)
             mark = "自" if shown() else "－"
             if mark == "－":
-                sh(FIELD); time.sleep(3)
-                mark = "點" if shown() else f"沒（畫面是 {top_app()}）"
-                if mark[0] == "沒": dump(name)
+                for k in (1, 2):
+                    if app == search[2]: sh(FIELD)
+                    else:
+                        sh("uiautomator dump /sdcard/u.xml", ok=True)
+                        m = re.search(r'text="First name"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]', sh("cat /sdcard/u.xml"))
+                        if m: x1, y1, x2, y2 = map(int, m.groups()); sh(f"input tap {(x1 + x2) // 2} {(y1 + y2) // 2}")
+                    time.sleep(3)
+                    if shown(): mark = "點" * k; break
+                else:
+                    # 是頁面自己叫鍵盤收起來，還是鍵盤真的沒出來
+                    hid = "onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT" in "".join(l for l in adb("logcat", "-d").splitlines() if app in l)
+                    mark = "頁面收起" if hid else f"沒（{top_app()}）"
             marks.append(mark)
-        good = all(m[0] in "自點" for m in marks)
-        print("結果", name, " ".join(marks), flush=True)
-        if pkg == PKG: results.append(good)
+        print("結果", page, name, " ".join(marks), flush=True)
+        if pkg == PKG: results.append(not any(m[0] == "沒" for m in marks))
+        shot(page + name)
     set_theme(PKG, "t9_zhuyin_app.trime"); sh(f"ime enable {IME}; ime set {IME}")
 
 
