@@ -1,0 +1,66 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# 測試版：拿「T9 build」編好、測過的未簽署 APK，用只存在這次執行裡的臨時金鑰簽署，放到 Releases。
+# 金鑰不會保存，所以之後的版本不能直接蓋過測試版。
+name: Test release
+on:
+  workflow_dispatch:
+    inputs:
+      run_id: {description: 'T9 build 的執行編號', required: true}
+      tag: {description: '測試版標籤', required: true}
+permissions:
+  contents: write
+  actions: read
+jobs:
+  release:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: ${{ inputs.run_id }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with: {fetch-depth: 0}
+      - name: Same source as the tested build
+        run: |
+          test "$(gh run view "$RUN_ID" --json conclusion --jq .conclusion)" = success
+          B=$(gh run view "$RUN_ID" --json headSha --jq .headSha)
+          git diff --exit-code "$B" HEAD -- app build-logic gradle rime-t9 build.gradle.kts settings.gradle.kts
+          echo "BUILT=$B" >> "$GITHUB_ENV"
+      - name: Sign with a throwaway key
+        run: |
+          gh run download "$RUN_ID" -n trime-t9-arm64-unsigned -D in
+          S=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          export PW=$(openssl rand -hex 24); echo "::add-mask::$PW"
+          K="$RUNNER_TEMP/once.p12"
+          keytool -genkeypair -keystore "$K" -storetype PKCS12 -storepass:env PW -alias test -keyalg RSA -keysize 3072 -validity 3650 -dname "CN=trime-t9 test build" 2>/dev/null
+          OUT="trime-t9-$TAG-arm64.apk"
+          "$S/zipalign" -P 16 -f 4 in/*.apk aligned.apk
+          "$S/apksigner" sign --ks "$K" --ks-pass env:PW --out "$OUT" aligned.apk
+          shred -u "$K"; unset PW; rm -f "$OUT.idsig"
+          "$S/apksigner" verify --verbose --print-certs "$OUT" | grep -v "^WARNING"
+          "$S/zipalign" -c -P 16 4 "$OUT"
+          "$S/aapt2" dump badging "$OUT" | grep -E "^package|^minSdk|^sdkVersion|^targetSdk|native-code|^application-label(-zh-TW)?:"
+          echo "OUT=$OUT" >> "$GITHUB_ENV"
+      - name: Publish as a pre-release
+        run: |
+          cat > notes.md <<N
+          **這是測試版，不是正式版，也不是官方的同文輸入法。**
+
+          同文輸入法（Trime）3.3.13 的修改版，加上九鍵注音用的空白鍵手勢、候選列下滑和鍵盤高度設定。可以和官方同文並存。只有 arm64 版本，還沒有在實體手機上試過。
+
+          - 這個檔案用一次性的臨時金鑰簽署，之後的版本不能直接蓋過去，要先移除這一版。
+          - 授權 GPL-3.0-or-later，原始碼就是這個標籤，上游是 https://github.com/osfans/trime 。
+          - 這個 APK 是從 $BUILT 編譯的。
+          - SHA-256：$(sha256sum "$OUT" | cut -d' ' -f1)
+          N
+          sed -i 's/^          //' notes.md
+          gh release create "$TAG" "$OUT" --prerelease --target "$GITHUB_SHA" --title "九鍵版 測試版（$TAG）" --notes-file notes.md
+      - name: Download it again without signing in
+        env: {GH_TOKEN: ''}
+        run: |
+          U="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$OUT"
+          for i in 1 2 3 4 5; do curl -fsSL -D head.txt -o again.apk "$U" && break; sleep 5; done
+          cmp again.apk "$OUT" && echo "DOWNLOAD OK $U $(stat -c %s again.apk) bytes"
+          grep -i "content-type\|content-disposition" head.txt | tail -2
