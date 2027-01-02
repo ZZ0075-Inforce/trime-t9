@@ -74,6 +74,9 @@ interface RimeApi {
 
     suspend fun getRawInput(): String
 
+    /** Composes [input] in place of what is being composed. */
+    suspend fun setRawInput(input: String)
+
     suspend fun setRuntimeOption(
         option: String,
         value: Boolean,

@@ -151,6 +151,10 @@ class Rime {
     return cStr ? cStr : "";
   }
 
+  void setRawInput(std::string_view input) {
+    rime->set_input(session(), input.data());
+  }
+
   size_t caretPosition() { return rime->get_caret_pos(session()); }
 
   void setCaretPosition(size_t caretPos) {
@@ -387,6 +391,12 @@ extern "C" JNIEXPORT jstring JNICALL
 Java_com_osfans_trime_core_Rime_getRimeRawInput(JNIEnv* env,
                                                 jclass /* thiz */) {
   return env->NewStringUTF(Rime::Instance().rawInput().data());
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_osfans_trime_core_Rime_setRimeRawInput(JNIEnv* env, jclass /* thiz */,
+                                                jstring input) {
+  Rime::Instance().setRawInput(*CString(env, input));
 }
 
 extern "C" JNIEXPORT jint JNICALL

@@ -11,7 +11,7 @@ permissions:
   contents: read
 env:
   CI_NAME: T9 build
-  BUILD_VERSION_NAME: 3.3.13-t9.2
+  BUILD_VERSION_NAME: 3.3.13-t9.3
 jobs:
   test:
     runs-on: ubuntu-26.04

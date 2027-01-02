@@ -253,6 +253,11 @@ class Rime :
         getRimeRawInput()
     }
 
+    override suspend fun setRawInput(input: String) = withRimeContext {
+        setRimeRawInput(input)
+        emitResponse()
+    }
+
     override suspend fun setRuntimeOption(
         option: String,
         value: Boolean,
@@ -604,6 +609,9 @@ class Rime :
 
         @JvmStatic
         external fun getRimeRawInput(): String
+
+        @JvmStatic
+        external fun setRimeRawInput(input: String)
 
         @JvmStatic
         external fun getRimeCaretPos(): Int

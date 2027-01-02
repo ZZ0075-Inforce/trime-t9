@@ -35,6 +35,28 @@ class T9ThemeTest :
                 }
             }
 
+            Then("every full-width mark of the main keyboards has a half-width one that skips the engine") {
+                val half = mapOf("？" to "?", "！" to "!", "…" to "...", "：" to ":", "，" to ",", "。" to ".")
+                listOf("t9_zhuyin", "t9_zhuyin_classic").forEach { keyboard ->
+                    val keys = theme.presetKeyboards.getValue(keyboard).keys
+                    half.forEach { (full, expected) ->
+                        val key = keys.single { it.click == KeyActionToken.Plain(full) }
+                        val name = (key.asciiPunct as KeyActionToken.Plain).token
+                        theme.presetKeys.getValue(name).run { label to text } shouldBe (expected to expected)
+                    }
+                    val colon = keys.single { it.click == KeyActionToken.Plain("：") }
+                    colon.popupAsciiPunct.map { theme.presetKeys[it]?.text ?: it } shouldBe
+                        listOf("、", ";", "\"\"{Left}", "~")
+                    colon.popupAsciiPunct.size shouldBe colon.popup.size
+                }
+            }
+
+            Then("the backspace key deletes while sliding and repeats while held") {
+                val action = KeyAction(KeyActionToken.Plain("sk_back"), theme.presetKeys)
+                action.isSlideDelete shouldBe true
+                action.isRepeatable shouldBe true
+            }
+
             Then("the space keys slide after a hold and flick to the other keyboard") {
                 listOf("t9_zhuyin" to "sk_space", "letter" to "sk_space_en").forEach { (keyboard, name) ->
                     val action = KeyAction(KeyActionToken.Plain(name), theme.presetKeys)

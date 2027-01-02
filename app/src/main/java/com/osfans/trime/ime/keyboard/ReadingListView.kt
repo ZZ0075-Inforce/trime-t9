@@ -60,7 +60,7 @@ class ReadingListView(
             addCell(reading) { onPick(reading) }
         }
         coveredKeys.take((VISIBLE_CELLS - readings.size).coerceAtLeast(0)).forEach { key ->
-            addCell(key.getLabel()) { key.click?.let(listener::onAction) }
+            addCell(key.getLabel()) { key.getAction(KeyBehavior.CLICK)?.let(listener::onAction) }
         }
     }
 

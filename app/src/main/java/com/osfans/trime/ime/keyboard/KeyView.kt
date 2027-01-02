@@ -40,7 +40,7 @@ class KeyView(
     private val popup: PopupDelegate
         get() = keyboardView.popup
 
-    private val deletedTextBuffer = ArrayDeque<String>()
+    private val slideDelete by lazy { SlideDelete(service) }
 
     private var keyPressed = false
     override fun isPressed(): Boolean = keyPressed
@@ -136,21 +136,9 @@ class KeyView(
                     delta < 0 -> keyboardActionListener.onAction(theme.resolveAction("Left"))
                 }
             } else if (isSlideDelete) {
-                val ic = service.currentInputConnection
                 when {
-                    delta < 0 -> {
-                        val beforeText = ic.getTextBeforeCursor(1, 0) ?: ""
-                        if (beforeText.isNotEmpty()) {
-                            deletedTextBuffer.addFirst(beforeText.toString())
-                            ic.deleteSurroundingText(1, 0)
-                        }
-                    }
-
-                    delta > 0 -> {
-                        if (deletedTextBuffer.isNotEmpty()) {
-                            ic.commitText(deletedTextBuffer.removeFirst(), 1)
-                        }
-                    }
+                    delta < 0 -> slideDelete.delete(-delta)
+                    delta > 0 -> slideDelete.restore(delta)
                 }
             }
         }
@@ -175,7 +163,7 @@ class KeyView(
         }
 
         onCancel = {
-            deletedTextBuffer.clear()
+            if (isSlideDelete) slideDelete.finish()
             setPressedState(false)
             dismissPopupPreview()
         }

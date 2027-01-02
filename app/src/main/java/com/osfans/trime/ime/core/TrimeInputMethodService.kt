@@ -55,6 +55,7 @@ import com.osfans.trime.util.findSectionFrom
 import com.osfans.trime.util.forceShowSelf
 import com.osfans.trime.util.monitorCursorAnchor
 import com.osfans.trime.util.styledFloat
+import com.osfans.trime.util.takeLastCharacter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -668,9 +669,38 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         }
     }
 
-    fun commitText(text: String) {
+    /** Deletes the selection or the character before the cursor, and returns it; null if the editor does not tell. */
+    internal fun deleteBackward(): String? {
+        textSink?.let { return it.deleteBackward() }
+        val ic = currentInputConnection ?: return null
+        val selected = ic.getSelectedText(0)
+        if (!selected.isNullOrEmpty()) {
+            ic.commitText("", 1)
+            return selected.toString()
+        }
+        val before = ic.getTextBeforeCursor(PredictionContext.LENGTH, 0)
+        if (before == null) {
+            sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
+            return null
+        }
+        return before.takeLastCharacter().also {
+            if (it.isNotEmpty()) ic.deleteSurroundingText(it.length, 0)
+        }
+    }
+
+    /** Puts back what [deleteBackward] took away. */
+    internal fun putBack(text: String) {
         textSink?.let {
             it.commitText(text)
+            return
+        }
+        currentInputConnection?.commitText(text, 1)
+    }
+
+    fun commitText(text: String) {
+        textSink?.let {
+            // it shows the text in a view, and some callers are on another thread
+            ContextCompat.getMainExecutor(this).execute { it.commitText(text) }
             return
         }
         val ic = currentInputConnection ?: return

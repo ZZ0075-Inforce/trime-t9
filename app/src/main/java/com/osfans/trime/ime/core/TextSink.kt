@@ -11,7 +11,8 @@ interface TextSink {
 
     fun setComposingText(text: String)
 
-    fun deleteBackward()
+    /** Returns what was deleted. */
+    fun deleteBackward(): String
 
     fun enter()
 }

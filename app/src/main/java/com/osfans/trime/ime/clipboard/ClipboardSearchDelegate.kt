@@ -22,6 +22,7 @@ import com.osfans.trime.ime.core.TrimeInputMethodService
 import com.osfans.trime.ime.keyboard.KeyboardWindow
 import com.osfans.trime.ime.window.BoardWindow
 import com.osfans.trime.ime.window.BoardWindowManager
+import com.osfans.trime.util.takeLastCharacter
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.kodein.di.DI
@@ -56,10 +57,11 @@ class ClipboardSearchDelegate(override val di: DI) :
             ui.setQuery(query, composing)
         }
 
-        override fun deleteBackward() {
-            if (query.isEmpty()) return
-            query = query.dropLast(Character.charCount(query.codePointBefore(query.length)))
-            search()
+        override fun deleteBackward(): String {
+            val last = query.takeLastCharacter()
+            query = query.dropLast(last.length)
+            if (last.isNotEmpty()) search()
+            return last
         }
 
         override fun enter() {

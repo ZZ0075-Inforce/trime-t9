@@ -89,6 +89,11 @@ data class TextKeyboard(
         val paging: KeyActionToken? = null,
         val combo: KeyActionToken? = null,
         val ascii: KeyActionToken? = null,
+        /** Takes the place of [click] while the punctuation is half-width, in Chinese mode. */
+        val asciiPunct: KeyActionToken? = null,
+        @Serializable(with = LenientStringListSerializer::class)
+        val popupAsciiPunct: List<String> = emptyList(),
+        val labelSymbolAsciiPunct: String = "",
         /** The readings of the syllable at hand take the place of the keys marked so, while typing. */
         val readingList: Boolean = false,
     ) {

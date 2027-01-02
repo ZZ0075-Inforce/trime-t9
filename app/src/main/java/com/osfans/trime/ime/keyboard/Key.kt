@@ -49,6 +49,7 @@ class Key(
         bind(KeyBehavior.PAGING, keyDef.paging)
         bind(KeyBehavior.COMBO, keyDef.combo)
         bind(KeyBehavior.ASCII, keyDef.ascii)
+        bind(KeyBehavior.ASCII_PUNCT, keyDef.asciiPunct)
     }
 
     var edgeFlags = 0
@@ -71,10 +72,15 @@ class Key(
     var extraWidthLeft = 0
     var extraWidthRight = 0
 
+    /** The switch for half-width punctuation is on, and the keyboard types Chinese. */
+    private val isPunctHalfWidth: Boolean
+        get() = rime.run { statusCached }.let { it.isAsciiPunct && !it.isAsciiMode }
+
     private val label = keyDef?.label ?: ""
     private val labelSymbol = keyDef?.labelSymbol ?: ""
     val hint: String = keyDef?.hint ?: ""
-    val popup = keyDef?.popup ?: emptyList()
+    val popup: List<String>
+        get() = keyDef?.run { popupAsciiPunct.takeIf { it.isNotEmpty() && isPunctHalfWidth } ?: popup } ?: emptyList()
     val isReadingList: Boolean = keyDef?.readingList ?: false
 
     val keyTextSize: Float = keyDef?.keyTextSize ?: 0f
@@ -278,6 +284,7 @@ class Key(
         val hasMenu = rime.run { hasMenu }
         val composing = rime.run { statusCached }.isComposing
         return keyActions[KeyBehavior.ASCII].takeIf { asciiMode }
+            ?: keyActions[KeyBehavior.ASCII_PUNCT]?.takeIf { isPunctHalfWidth }
             ?: keyActions[KeyBehavior.PAGING]?.takeIf { paging }
             ?: keyActions[KeyBehavior.HAS_MENU]?.takeIf { hasMenu }
             ?: keyActions[KeyBehavior.COMPOSING]?.takeIf { composing }
@@ -305,7 +312,8 @@ class Key(
     }
 
     val symbolLabel: String
-        get() = labelSymbol.ifEmpty { longClick?.getLabel(parent) ?: "" }
+        get() = keyDef?.labelSymbolAsciiPunct?.takeIf { it.isNotEmpty() && isPunctHalfWidth }
+            ?: labelSymbol.ifEmpty { longClick?.getLabel(parent) ?: "" }
 
     private val appearanceType: Int
         get() {

@@ -9,6 +9,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.os.SystemClock
 import android.view.MotionEvent
+import android.view.ViewConfiguration
 import android.widget.FrameLayout
 import androidx.lifecycle.findViewTreeLifecycleOwner
 import androidx.lifecycle.lifecycleScope
@@ -18,6 +19,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.floor
+import kotlin.math.sign
 
 open class GestureFrame(context: Context) : FrameLayout(context) {
 
@@ -34,6 +36,8 @@ open class GestureFrame(context: Context) : FrameLayout(context) {
     // Set once a hold-to-slide key has been held for the long press timeout.
     private var holdSlideReady = false
     private var currentX = 0f
+
+    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
 
     private var longPressJob: Job? = null
     private var repeatJob: Job? = null
@@ -141,15 +145,21 @@ open class GestureFrame(context: Context) : FrameLayout(context) {
                     if (!slideActivated) {
                         if (abs(dx) >= swipeTravel) {
                             slideActivated = true
-                            lastX = startX
+                            // deleting starts with a single character, however long the way to get here
+                            lastX = if (isSlideDelete) x - sign(dx) * slideStepSize else startX
+                        } else if (isSlideDelete && abs(dx) >= 2 * touchSlop) {
+                            // a slow start is a slide as well, not a hold that repeats the key
+                            longPressJob?.cancel()
                         }
                     }
 
                     if (slideActivated) {
-                        val step = getNStep(lastX, x, slideStepSize.toFloat())
+                        val stepSize = slideStepSize.toFloat()
+                        val step = getNStep(lastX, x, stepSize)
                         if (step != 0) {
                             onSlide?.invoke(step, x, y)
-                            lastX = x
+                            // a step lost to rounding would be a character too few on the way back
+                            if (isSlideDelete) lastX += step * stepSize else lastX = x
                         }
                     }
                 }

@@ -306,6 +306,59 @@ def prediction():
     ok("清空後列出句首的詞", got and re.fullmatch("[一-鿿]{1,4}", got), repr(got)); wipe()
 
 
+def motion(at, *steps):
+    """按下後照 steps（橫向 dp）一段一段滑，不放開超過長按的時間，最後放開。"""
+    x, y = at
+    c = [f"input motionevent DOWN {x} {y}"] + [f"input motionevent MOVE {x + round(s * D)} {y}" for s in steps] + [f"input motionevent UP {x + round(steps[-1] * D)} {y}"]
+    print("滑動用時", sh("date +%s%N; " + c[0] + "; " + c[1] + "; date +%s%N; " + "; ".join(c[2:])).split()); time.sleep(.8)
+
+
+def type_words(*words):
+    for w in words: zhuyin(w); tap("space"); time.sleep(.3)
+
+
+def slide_delete():
+    """退格鍵：左滑刪、往右救回來，打到一半的注音先刪；點一下和按住照舊。"""
+    today, hello = "ㄐㄧㄣˉㄊㄧㄢˉ", "ㄋㄧˇㄏㄠˇ"
+    wipe(); type_words(today, hello); check("滑動前", text(), "今天你好")
+    motion(KEY["del"], -40, -62, -113); check("退格鍵左滑刪三個字", text(), "今"); wipe()
+    type_words(today, hello); motion(KEY["del"], -40, -62, -113, -60); check("滑過頭往右救回兩個字", text(), "今天你"); wipe()
+    type_words(today); zhuyin(hello); motion(KEY["del"], -40, -62); shot("組字時滑一格"); check("組字時滑一格，前面的字不動", text(), "今天"); tap("clear"); wipe()
+    type_words(today); zhuyin(hello); motion(KEY["del"], -40, -62, -200, -340, -200, 30); shot("組字時滑到底再救回")
+    tap("space"); time.sleep(.5); check("注音和前面的字都救得回來", text(), "今天你好"); tap("del"); time.sleep(.3); check("點一下退格刪一個字", text(), "今天你")
+    wipe(); type_words(today, hello, today); x, y = KEY["del"]; sh(f"input swipe {x} {y} {x} {y} 1800"); time.sleep(.8); check("按住退格連續刪", text() in ("", "First name"), True); wipe()
+
+
+def switch_punct():
+    """⋯ 裡按一下全形／半形標點，再回鍵盤。"""
+    tap_at(W - 22 * D, bar); time.sleep(1); shot("選單的標點開關")
+    sh("uiautomator dump --windows /sdcard/w.xml", ok=True); x = sh("cat /sdcard/w.xml", ok=True)
+    m = re.search(r'text="([^"]*標點[^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]', x)
+    print("標點開關", m and m.groups())
+    if m: x1, y1, x2, y2 = map(int, m.groups()[1:]); tap_at((x1 + x2) / 2, (y1 + y2) / 2 - 10 * D)
+    else: tap_at(W * .375, top + H * .45)
+    time.sleep(.8); shot("按了標點開關"); sh("input keyevent 4"); time.sleep(1)
+
+
+def half_punct():
+    """半形標點：鍵面和打出來的字一起換，左排照樣列讀音，重開後記得。"""
+    left = (0, top, round(W * .17), top + round(H * .8)); col = lambda r: xy(8.5, r)
+    wipe(); full = shot("全形標點"); switch_punct(); half = shot("半形標點")
+    ok("左排鍵面換成半形", not same(full, half, left)); y = KEY["，"][1]; row = lambda k: (KEY[k][0] - round(12 * D), y - round(20 * D), KEY[k][0] + round(12 * D), y + round(20 * D))
+    ok("逗號和句號的鍵面也換", not same(full, half, row("，")) and not same(full, half, row("。")))
+    for at in (col(0), col(1), col(2), col(3), KEY["，"], KEY["。"]): tap_at(*at)
+    check("打出來是半形", text(), "?!...:,."); wipe()
+    zhuyin("ㄋㄧˇㄏㄠˇ"); tap("，"); time.sleep(.5); check("打到一半按半形逗號", text(), "你好,"); wipe()
+    zhuyin("ㄐㄧㄣˉㄊㄧㄢˉㄅㄠˉ"); time.sleep(.5); shot("半形時的讀音"); tap_at((4 + 82 + 30) * D, bar); reading(2); tap("space"); time.sleep(.5); check("半形時左排照樣選讀音", text(), "今天包"); wipe()
+    tap("ㄖ"); time.sleep(.5); shot("半形時讀音下面的標點"); reading(3); time.sleep(.4); got = text(); ok("讀音下面的問號也是半形", got and re.fullmatch(r"[^?]\?", got), repr(got)); wipe()
+    x, y = KEY["："]; sh(f"input motionevent DOWN {x} {y}; sleep 0.7"); shot("半形時長按冒號"); sh(f"input motionevent UP {x} {y}"); time.sleep(.5)
+    got = text(); ok("長按冒號跳出的也是半形", got in ("、", ";", "&quot;&quot;", "~"), repr(got)); wipe()
+    sh(f"am force-stop {PKG}"); sh(f"ime enable {IME}; ime set {IME}"); name_field(); wipe(); tap_at(*col(0)); check("重開後記得是半形", text(), "?"); wipe()
+    switch_punct(); ok("再按一次變回全形", same(full, shot("變回全形"), left))
+    for at in (col(0), col(1), col(2), col(3), KEY["，"], KEY["。"]): tap_at(*at)
+    check("全形打出來不變", text(), "？！…：，。"); wipe()
+
+
 def clips():
     return sh(f"sqlite3 /data/user/0/{PKG}/databases/clipboard.db 'select text,pinned from t_data order by pinned desc,time desc'").split()
 
@@ -331,7 +384,7 @@ def clipboard():
     px, py = card(1, 0); swipe((round(px - 60), round(py)), -W // 2, 0, 150); time.sleep(.8); got = clips(); ok("滑動刪除", got == ["banana|1", "apple|0"], got); shot("滑動刪除")
     size = 44 * D; tap_at(W - size * 2.5, bar); time.sleep(1); im = shot("搜尋"); ok("搜尋時還有鍵盤", shown())
     swipe("space", -200); tap("q"); time.sleep(.5); shot("搜尋不到"); ok("搜尋的字沒有打進輸入欄", text() == "First name", repr(text()))
-    tap_at(*qy(92.5, 2)); tap("a"); time.sleep(.5); shot("搜尋到"); tap_at(88 * D, bar - 55 * D); check("點搜尋結果貼上", text(), "banana")
+    swipe(qy(92.5, 2), -round(75 * D), 0, 200); tap("a"); time.sleep(.5); shot("搜尋到"); tap_at(88 * D, bar - 55 * D); check("點搜尋結果貼上", text(), "banana")
     wipe(); swipe("space", 200); open_clipboard(); px, py = card(0, 0); tap_at(px - 60, py); time.sleep(.6); check("點卡片貼上", text(), "banana")
     old = int(time.time() * 1000) - 2 * 3600 * 1000; wipe(); sh(f"am force-stop {PKG}")
     print(sh(f"sqlite3 /data/user/0/{PKG}/databases/clipboard.db 'update t_data set time={old}'")); sh(f"ime enable {IME}; ime set {IME}"); name_field()
@@ -354,7 +407,7 @@ def drive():
     swipe("space", 200); shot("回注音"); wipe(); zhuyin("ㄨㄛˇ"); tap("space"); time.sleep(.5); check("滑回注音再打", text(), "我")
     sh(f"input tap {W - round(22 * D)} {bar}"); time.sleep(1.5); shot("選單")
     sh("input keyevent 4"); time.sleep(1)
-    prediction(); clipboard()
+    prediction(); slide_delete(); half_punct(); clipboard()
 
 try:
     drive(); restarts(); percent()

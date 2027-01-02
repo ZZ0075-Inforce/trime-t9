@@ -38,7 +38,9 @@ import com.osfans.trime.util.buildIntentFromArgument
 import com.osfans.trime.util.customFormatDateTime
 import com.osfans.trime.util.isAsciiPrintable
 import com.osfans.trime.util.toast
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.kodein.di.DI
 import org.kodein.di.DIAware
 import org.kodein.di.instance
@@ -418,7 +420,12 @@ class CommonKeyboardActionListener(override val di: DI) : DIAware {
                 if (input.isEmpty()) return
                 Timber.d("onText: $input")
                 val status = rime.run { statusCached }
-                if (!input[0].isAsciiPrintable() && status.isComposing) {
+                // the engine would take these for input while something is being composed
+                val isHalfWidthPunct = status.isAsciiPunct && !status.isAsciiMode
+                fun isDirect(char: Char) = !char.isAsciiPrintable() ||
+                    (isHalfWidthPunct && char != ' ' && !char.isLetterOrDigit())
+
+                if (isDirect(input[0]) && status.isComposing) {
                     service.postRimeJob { commitComposition() }
                 }
 
@@ -434,8 +441,9 @@ class CommonKeyboardActionListener(override val di: DI) : DIAware {
                         if (value.run { startsWith('{') && endsWith('}') }) {
                             val token = value.removeSurrounding("{", "}")
                             onAction(theme.resolveAction(token))
-                        } else if (!value[0].isAsciiPrintable()) {
-                            service.commitText(value)
+                        } else if (isDirect(value[0])) {
+                            // behind what the engine has committed, which goes through the main thread
+                            withContext(Dispatchers.Main) { service.commitText(value) }
                         } else {
                             simulateKeySequence(value)
                         }

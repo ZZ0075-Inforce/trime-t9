@@ -17,9 +17,9 @@ switches:
     reset: 0
     states: [ 中文, 英文 ]
   - name: ascii_punct
-    states: [ ，。, ，． ]
+    states: [ 全形標點, 半形標點 ]
   - name: full_shape
-    states: [ 半形, 全形 ]
+    states: [ 半形英數, 全形英數 ]
   - name: prediction
     reset: 1
     states: [ 不預測, 預測 ]
