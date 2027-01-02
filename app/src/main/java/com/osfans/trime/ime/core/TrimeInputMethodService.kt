@@ -245,7 +245,7 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
                 updateComposingText(it.data)
             }
 
-            is RimeMessage.KeyMessage ->
+            is RimeMessage.KeyMessage -> {
                 it.data.let msg@{
                     if (it.isVirtual) {
                         when (it.value.value) {
@@ -310,6 +310,11 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
                         }
                     }
                 }
+                // the key took the guesses away, and it may leave the editor as it was
+                engineCommit = null
+                predictedBefore = null
+                schedulePrediction()
+            }
 
             is RimeMessage.DeployMessage -> {
                 if (it.data == RimeMessage.DeployMessage.State.Success) {
