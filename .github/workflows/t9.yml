@@ -67,6 +67,26 @@ jobs:
       - uses: android-actions/setup-android@v4
         with:
           packages: 'platform-tools cmake;4.1.2'
+      # 先確認金鑰打得開，打不開就說是哪一個 secret 不對。只印出公開的憑證指紋。
+      - name: Check the signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then echo "KEY: none, the APK will be unsigned"; exit 0; fi
+          if [ -z "$KEYSTORE_PASSWORD" ]; then echo "::error::KEYSTORE_PASSWORD is empty"; exit 1; fi
+          K="$RUNNER_TEMP/check.p12"; trap 'shred -u "$K" 2>/dev/null' EXIT
+          if ! printf %s "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$K" 2>/dev/null; then echo "::error::KEYSTORE_BASE64 is not valid base64"; exit 1; fi
+          KEYSTORE_PASSWORD=$(printf %s "$KEYSTORE_PASSWORD" | tr -d '\r\n'); export KEYSTORE_PASSWORD
+          if ! openssl asn1parse -inform DER -in "$K" >/dev/null 2>&1; then echo "::error::KEYSTORE_BASE64 is not a PKCS12 file"; exit 1; fi
+          if ! L=$(keytool -J-Duser.language=en -list -v -keystore "$K" -storepass:env KEYSTORE_PASSWORD 2>&1); then
+            if grep -qi "password was incorrect" <<<"$L"; then echo "::error::KEYSTORE_PASSWORD does not open this key"; else echo "::error::KEYSTORE_BASE64 cannot be read as a key store"; fi
+            exit 1
+          fi
+          if ! grep -qix "Alias name: t9" <<<"$L"; then echo "::error::the key has no alias named t9"; exit 1; fi
+          D=$(grep -m1 "SHA256:" <<<"$L" | sed 's/.*SHA256: *//; s/://g' | tr 'A-F' 'a-f')
+          echo "KEY OK, certificate $D"; grep -m1 "^Valid from" <<<"$L"
+          echo "KEY_DIGEST=$D" >> "$GITHUB_ENV"
       # 金鑰放在這個 repository 的 Actions secrets，只有這個步驟讀得到；沒設定就產出未簽署的 APK。
       - name: Build
         env:
@@ -89,6 +109,17 @@ jobs:
           fi
           make release
           rm -f "$KEYSTORE_PROPERTIES" app/build/sign-*.ks
+      - name: Check the signature
+        if: env.KEY_DIGEST != ''
+        run: |
+          S=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          F=$(ls app/build/outputs/apk/release/*.apk); test "$(wc -l <<<"$F")" = 1
+          V=$("$S/apksigner" verify --verbose --print-certs "$F"); grep -E "^Verifies|v[23] scheme|SHA-256 digest" <<<"$V"
+          grep -q "certificate SHA-256 digest: $KEY_DIGEST" <<<"$V"
+          ! grep -q ee3658bdbc795384a8eee00d51e4fbcdb6fcc7cfa041462c76707f7e05ea68d9 <<<"$V"
+          "$S/zipalign" -c -P 16 4 "$F"
+          "$S/aapt2" dump badging "$F" | grep -E "^package|native-code"
+          echo "SIGNED OK $(stat -c %s "$F") bytes sha256 $(sha256sum "$F" | cut -d' ' -f1)"
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ env.APK_NAME }}
