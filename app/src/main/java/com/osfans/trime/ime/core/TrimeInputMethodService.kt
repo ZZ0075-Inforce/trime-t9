@@ -511,8 +511,10 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
     private val inputViewLocation = intArrayOf(0, 0)
 
     override fun onComputeInsets(outInsets: Insets) {
-        if (inputDeviceManager.useVirtualKeyboard) {
-            inputView?.keyboardView?.getLocationInWindow(inputViewLocation)
+        // without a keyboard to show yet, the window must not take the screen of the app
+        val keyboardView = inputView?.keyboardView?.takeIf { it.isLaidOut }
+        if (inputDeviceManager.useVirtualKeyboard && keyboardView != null) {
+            keyboardView.getLocationInWindow(inputViewLocation)
             outInsets.apply {
                 contentTopInsets = inputViewLocation[1]
                 visibleTopInsets = inputViewLocation[1]
