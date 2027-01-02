@@ -286,8 +286,19 @@ def readings():
     ok("沒打字時左排是標點", same(idle, shot("左排回標點"), left)); reading(0); check("左排的標點", text(), "？"); wipe()
 
 
+def name_field():
+    """新增聯絡人的名字欄：一般的文字欄。設定搜尋那一欄自己說不要建議，所以那裡不預測。"""
+    sh("am force-stop com.android.contacts; am start -a android.intent.action.INSERT -t vnd.android.cursor.dir/contact"); time.sleep(6)
+    sh("uiautomator dump /sdcard/u.xml", ok=True)
+    m = re.search(r'text="First name"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]', sh("cat /sdcard/u.xml"))
+    x1, y1, x2, y2 = map(int, m.groups()); at = ((x1 + x2) // 2, (y1 + y2) // 2, x1 + 30)
+    if not shown(): tap_at(*at[:2]); time.sleep(3)
+    return at
+
+
 def prediction():
     """沒在打字時列出下一個詞，點了接上去；空白鍵照樣是空白。"""
+    name_field(); wipe()
     zhuyin("ㄐㄧㄣˉㄊㄧㄢˉ"); tap("space"); time.sleep(.8); a = shot("預測"); tap_at(74 * D, bar); got = text()
     ok("點預測的詞接上去", got and re.fullmatch("今天[一-鿿]{1,4}", got), repr(got)); shot("預測下一個")
     tap("space"); time.sleep(.5); check("預測時按空白是空白", text(), (got or "") + " "); wipe()
@@ -299,8 +310,9 @@ def clips():
     return sh(f"sqlite3 /data/user/0/{PKG}/databases/clipboard.db 'select text,pinned from t_data order by pinned desc,time desc'").split()
 
 
-def copy(word):
-    wipe(); sh(f"input text {word}"); time.sleep(.5); sh("input keycombination 113 29"); time.sleep(.3); sh("input keyevent 278"); time.sleep(.8)
+def copy(word, at):
+    """打一個字，長按選起來，再複製。"""
+    wipe(); sh(f"input text {word}"); time.sleep(.6); sh(f"input swipe {at[2]} {at[1]} {at[2]} {at[1]} 900"); time.sleep(1); shot("選取" + word); sh("input keyevent 278"); time.sleep(1)
 
 
 def open_clipboard():
@@ -310,16 +322,17 @@ def open_clipboard():
 def clipboard():
     """剪貼簿：兩欄、釘選、滑動刪除、搜尋、貼上、1 小時後清除。"""
     card = lambda col, row: (W * (.25 + .5 * col), top + (4 + 46 + 92 * row) * D)
-    for w in ("apple", "banana", "cherry"): copy(w)
+    at = name_field()
+    for w in ("apple", "banana", "cherry"): copy(w, at)
     wipe(); print("剪貼簿內容", clips()); tap("clear"); open_clipboard(); shot("剪貼簿")
     px, py = card(1, 0); tap_at(W - (4 + 5 + 17) * D, top + (4 + 5 + 34 + 6 + 17) * D); time.sleep(.8); shot("釘選")
     got = clips(); ok("釘選的排最前面", got[:1] == ["banana|1"], got)
     px, py = card(1, 0); swipe((round(px - 60), round(py)), -W // 2, 0, 150); time.sleep(.8); got = clips(); ok("滑動刪除", got == ["banana|1", "apple|0"], got); shot("滑動刪除")
     size = 44 * D; tap_at(W - size * 2.5, bar); time.sleep(1); im = shot("搜尋"); ok("搜尋時還有鍵盤", shown())
-    swipe("space", -200); tap("q"); time.sleep(.5); shot("搜尋不到"); ok("搜尋的字沒有打進輸入欄", text() in ("", None) or "q" not in text(), repr(text()))
-    sh("input keyevent 4"); time.sleep(1); sh(FIELD); time.sleep(2); tap("clear"); open_clipboard(); px, py = card(0, 0); tap_at(px - 60, py); time.sleep(.6); check("點卡片貼上", text(), "banana")
+    swipe("space", -200); tap("q"); time.sleep(.5); shot("搜尋不到"); ok("搜尋的字沒有打進輸入欄", text() == "First name", repr(text()))
+    sh("input keyevent 4"); time.sleep(1); tap_at(*at[:2]); time.sleep(2); open_clipboard(); px, py = card(0, 0); tap_at(px - 60, py); time.sleep(.6); check("點卡片貼上", text(), "banana")
     old = int(time.time() * 1000) - 2 * 3600 * 1000; wipe(); sh(f"am force-stop {PKG}")
-    print(sh(f"sqlite3 /data/user/0/{PKG}/databases/clipboard.db 'update t_data set time={old}'")); sh(f"ime enable {IME}; ime set {IME}"); sh(FIELD); time.sleep(5)
+    print(sh(f"sqlite3 /data/user/0/{PKG}/databases/clipboard.db 'update t_data set time={old}'")); sh(f"ime enable {IME}; ime set {IME}"); name_field()
     got = clips(); ok("過了 1 小時只留釘選的", got == ["banana|1"], got)
 
 
@@ -332,14 +345,14 @@ def drive():
     wipe(); tap("ㄅ", "space"); shot("注音符號")
     tap("clear"); x, y = KEY["ㄍ"]; sh(f"input swipe {x} {y} {x} {y} 700"); time.sleep(.6); shot("長按")
     sh(f"input tap {x} {y - 160}"); time.sleep(.5); tap("space"); time.sleep(.5); shot("長按後"); wipe()
-    sideways(); readings(); prediction()
+    sideways(); readings()
     wipe(); swipe("space", -200); shot("英文"); tap("a", "b") if "b" in KEY else tap("a"); tap("shift", "s"); time.sleep(.3)
     x, y = KEY["shift"]; sh(f"input tap {x} {y} & sleep 0.12; input tap {x} {y}"); time.sleep(.5); shot("大寫鎖定"); tap("d", "f"); time.sleep(.5)
     check("英文、單次大寫、鎖定大寫", text(), "aSDF")
     swipe("space", 200); shot("回注音"); wipe(); zhuyin("ㄨㄛˇ"); tap("space"); time.sleep(.5); check("滑回注音再打", text(), "我")
     sh(f"input tap {W - round(22 * D)} {bar}"); time.sleep(1.5); shot("選單")
-    sh("input keyevent 4"); time.sleep(1); sh(FIELD); time.sleep(2)
-    clipboard()
+    sh("input keyevent 4"); time.sleep(1)
+    prediction(); clipboard()
 
 try:
     drive(); restarts(); percent()

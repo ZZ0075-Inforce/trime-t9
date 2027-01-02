@@ -356,7 +356,8 @@ class Rime :
         val candidates = response.candidates
         val wasPredicting = predicting
         predicting = candidates.candidates.isNotEmpty() &&
-            response.composition.length <= 0 &&
+            // a soft cursor may stand alone in the preedit, the switcher has a title there
+            response.composition.preedit.orEmpty().trim(SOFT_CURSOR, ' ').isEmpty() &&
             getRimeRawInput().isEmpty()
         if (!predicting) {
             if (wasPredicting) handleRimeMessage(12, arrayOf(emptyList<String>()))
@@ -511,6 +512,8 @@ class Rime :
     }
 
     companion object {
+        private const val SOFT_CURSOR = '\u2038'
+
         private val messageFlow_ =
             MutableSharedFlow<RimeMessage<*>>(
                 extraBufferCapacity = 15,
