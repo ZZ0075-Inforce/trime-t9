@@ -30,6 +30,7 @@ import com.osfans.trime.ime.broadcast.InputBroadcastReceiver
 import com.osfans.trime.ime.broadcast.InputBroadcaster
 import com.osfans.trime.ime.candidates.compact.CompactCandidateDelegate
 import com.osfans.trime.ime.candidates.popup.PopupCandidatesMode
+import com.osfans.trime.ime.clipboard.ClipboardSearchDelegate
 import com.osfans.trime.ime.composition.PreeditDelegate
 import com.osfans.trime.ime.keyboard.CommonKeyboardActionListener
 import com.osfans.trime.ime.keyboard.KeyboardPrefs.isLandscapeMode
@@ -116,6 +117,7 @@ class InputView(
         bindSingleton { BoardWindowManager(di) }
         bindSingleton { InputBarDelegate(di) }
         bindSingleton { CompactCandidateDelegate(di) }
+        bindSingleton { ClipboardSearchDelegate(di) }
         bindSingleton { KeyboardWindow(di) }
         bindSingleton { LiquidWindow(di) }
     }
@@ -127,6 +129,7 @@ class InputView(
     private val windowManager: BoardWindowManager by instance()
     private val inputBar: InputBarDelegate by instance()
     private val keyboardWindow: KeyboardWindow by instance()
+    private val clipboardSearch: ClipboardSearchDelegate by instance()
     private val liquidWindow: LiquidWindow by instance()
 
     private val candidatesMode by AppPrefs.defaultInstance().candidates.mode
@@ -171,6 +174,7 @@ class InputView(
         popup.refreshColors()
         keyboardWindow.refreshColors()
         inputBar.refreshColors()
+        clipboardSearch.refreshColors()
         preedit.refreshColors()
         windowManager.refreshColors()
     }
@@ -197,9 +201,16 @@ class InputView(
                     },
                 )
                 add(
+                    clipboardSearch.view,
+                    lParams(matchParent, wrapContent) {
+                        topOfParent()
+                        centerHorizontally()
+                    },
+                )
+                add(
                     inputBar.view,
                     lParams(matchParent, dp(inputBar.themedHeight)) {
-                        topOfParent()
+                        below(clipboardSearch.view)
                         centerHorizontally()
                     },
                 )
@@ -357,6 +368,14 @@ class InputView(
                 broadcaster.onCompositionUpdate(data)
             }
 
+            is RimeMessage.PropertyMessage -> {
+                broadcaster.onRimePropertyUpdated(it.data)
+            }
+
+            is RimeMessage.PredictionMessage -> {
+                broadcaster.onPredictionUpdate(it.data)
+            }
+
             is RimeMessage.BulkCandidatesMessage -> {
                 broadcaster.onCandidateListUpdate(it.data)
             }
@@ -381,6 +400,7 @@ class InputView(
         // cancel the notification job and clear all broadcast receivers,
         // implies that InputView should not be attached again after detached.
         updateWindowViewHeightJob.cancel()
+        clipboardSearch.stop()
         popup.root.removeAllViews()
         broadcaster.clear()
         super.onDetachedFromWindow()

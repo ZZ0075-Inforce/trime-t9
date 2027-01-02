@@ -93,6 +93,7 @@ preset_color_schemes:
     enter_text_color: 0xffffff
     on_key_back_color: 0x5a5a5a
     on_key_text_color: 0xffffff
+    clipboard_icon_color: 0x9cc2ff     # 剪貼簿卡片上的圖釘和 ⋮
 
 tool_bar:
   button_spacing: 6
@@ -243,22 +244,22 @@ preset_keyboards:
     width: 22
     height: 50
     keys:
-      - {click: '？', width: 17, key_text_size: 20}
+      - {click: '？', width: 17, key_text_size: 20, reading_list: true}
       - {click: t9_a, popup: [zy_ㄅ, zy_ㄉ, zy_ㄚ, '1'], width: 22, key_text_size: 20}
       - {click: t9_b, popup: [zy_ㄍ, zy_ㄐ, zy_ㄞ, '2'], width: 22, key_text_size: 20}
       - {click: t9_c, popup: [zy_ㄓ, zy_ㄗ, zy_ㄢ, zy_ㄦ, '3'], width: 22, key_text_size: 19}
       - {click: sk_back, width: 17, key_text_size: 24}
-      - {click: '！', width: 17, key_text_size: 20}
+      - {click: '！', width: 17, key_text_size: 20, reading_list: true}
       - {click: t9_d, popup: [zy_ㄆ, zy_ㄊ, zy_ㄛ, '4'], width: 22, key_text_size: 20}
       - {click: t9_e, popup: [zy_ㄎ, zy_ㄑ, zy_ㄟ, '5'], width: 22, key_text_size: 20}
       - {click: t9_f, popup: [zy_ㄔ, zy_ㄘ, zy_ㄣ, zy_ㄧ, '6'], width: 22, key_text_size: 19}
       - {click: sk_clear, width: 17, key_text_size: 18}
-      - {click: '…', width: 17, key_text_size: 20}
+      - {click: '…', width: 17, key_text_size: 20, reading_list: true}
       - {click: t9_g, popup: [zy_ㄇ, zy_ㄋ, zy_ㄜ, '7'], width: 22, key_text_size: 20}
       - {click: t9_h, popup: [zy_ㄏ, zy_ㄒ, zy_ㄠ, zy_ㄡ, '8'], width: 22, key_text_size: 19}
       - {click: t9_i, popup: [zy_ㄕ, zy_ㄙ, zy_ㄤ, zy_ㄨ, '9'], width: 22, key_text_size: 19}
       - {click: '@', width: 17, key_text_size: 22}
-      - {click: '：', popup: ['、', '；', '「」{Left}', '～'], width: 17, key_text_size: 20, label_symbol: '、；「」'}
+      - {click: '：', popup: ['、', '；', '「」{Left}', '～'], width: 17, key_text_size: 20, label_symbol: '、；「」', reading_list: true}
       - {click: t9_j, popup: [zy_ㄈ, zy_ㄌ, zy_ㄝ, '*'], width: 22, key_text_size: 20}
       - {click: tone_cycle, width: 22, key_text_size: 20}
       - {click: t9_k, popup: [zy_ㄖ, zy_ㄥ, zy_ㄩ, '0'], width: 22, key_text_size: 20}
@@ -281,22 +282,22 @@ preset_keyboards:
     width: 22
     height: 50
     keys:
-      - {click: '？', width: 17, key_text_size: 20}
+      - {click: '？', width: 17, key_text_size: 20, reading_list: true}
       - {click: cl_a, popup: [zy_ㄅ, zy_ㄆ, zy_ㄇ, zy_ㄈ, '1'], width: 22, key_text_size: 19}
       - {click: cl_b, popup: [zy_ㄉ, zy_ㄊ, zy_ㄋ, zy_ㄌ, '2'], width: 22, key_text_size: 19}
       - {click: cl_c, popup: [zy_ㄍ, zy_ㄎ, zy_ㄏ, '3'], width: 22, key_text_size: 20}
       - {click: sk_back, width: 17, key_text_size: 24}
-      - {click: '！', width: 17, key_text_size: 20}
+      - {click: '！', width: 17, key_text_size: 20, reading_list: true}
       - {click: cl_d, popup: [zy_ㄐ, zy_ㄑ, zy_ㄒ, '4'], width: 22, key_text_size: 20}
       - {click: cl_e, popup: [zy_ㄓ, zy_ㄔ, zy_ㄕ, zy_ㄖ, '5'], width: 22, key_text_size: 19}
       - {click: cl_f, popup: [zy_ㄗ, zy_ㄘ, zy_ㄙ, '6'], width: 22, key_text_size: 20}
       - {click: sk_clear, width: 17, key_text_size: 18}
-      - {click: '…', width: 17, key_text_size: 20}
+      - {click: '…', width: 17, key_text_size: 20, reading_list: true}
       - {click: cl_g, popup: [zy_ㄚ, zy_ㄛ, zy_ㄜ, zy_ㄝ, '7'], width: 22, key_text_size: 19}
       - {click: cl_h, popup: [zy_ㄞ, zy_ㄟ, zy_ㄠ, zy_ㄡ, '8'], width: 22, key_text_size: 19}
       - {click: cl_i, popup: [zy_ㄢ, zy_ㄣ, zy_ㄤ, zy_ㄥ, zy_ㄦ, '9'], width: 22, key_text_size: 15}
       - {click: '@', width: 17, key_text_size: 22}
-      - {click: '：', popup: ['、', '；', '「」{Left}', '～'], width: 17, key_text_size: 20, label_symbol: '、；「」'}
+      - {click: '：', popup: ['、', '；', '「」{Left}', '～'], width: 17, key_text_size: 20, label_symbol: '、；「」', reading_list: true}
       - {click: tone_cycle, width: 22, key_text_size: 20}
       - {click: cl_j, popup: [zy_ㄧ, zy_ㄨ, zy_ㄩ, '0'], width: 22, key_text_size: 20}
       - {click: '、', width: 22, key_text_size: 20}

@@ -115,6 +115,30 @@ sealed class RimeMessage<T>(
         )
     }
 
+    /** A session property set by a script of the schema, or through [RimeApi.setRuntimeProperty]. */
+    data class PropertyMessage(
+        override val data: Data,
+    ) : RimeMessage<PropertyMessage.Data>(data) {
+        override val messageType = MessageType.Property
+
+        data class Data(
+            val name: String,
+            val value: String,
+        )
+
+        // the value can hold text from the editor, keep it out of the log
+        override fun toString() = "PropertyMessage(name=${data.name})"
+    }
+
+    /** Words that may come next, offered while nothing is being composed. Empty: nothing to offer. */
+    data class PredictionMessage(
+        override val data: List<String>,
+    ) : RimeMessage<List<String>>(data) {
+        override val messageType = MessageType.Prediction
+
+        override fun toString() = "PredictionMessage(size=${data.size})"
+    }
+
     enum class MessageType {
         Unknown,
         Schema,
@@ -127,6 +151,8 @@ sealed class RimeMessage<T>(
         Status,
         Candidate,
         Key,
+        Property,
+        Prediction,
     }
 
     companion object {
@@ -183,6 +209,19 @@ sealed class RimeMessage<T>(
                         params[2] as Boolean,
                     ),
                 )
+
+            MessageType.Property -> {
+                val value = params[0] as String
+                PropertyMessage(
+                    PropertyMessage.Data(
+                        value.substringBefore('='),
+                        value.substringAfter('=', ""),
+                    ),
+                )
+            }
+
+            MessageType.Prediction ->
+                PredictionMessage(params[0] as List<String>)
 
             else -> UnknownMessage(params)
         }

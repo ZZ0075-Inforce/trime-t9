@@ -11,7 +11,7 @@ permissions:
   contents: read
 env:
   CI_NAME: T9 build
-  BUILD_VERSION_NAME: 3.3.13-t9.1
+  BUILD_VERSION_NAME: 3.3.13-t9.2
 jobs:
   test:
     runs-on: ubuntu-26.04
@@ -182,7 +182,7 @@ jobs:
         id: apk
         with:
           path: phone-apk
-          key: phone-apk-${{ hashFiles('app/build.gradle.kts', 'app/src/main/java/**', 'app/src/main/res/**', 'app/src/main/jni/CMakeLists.txt', 'gradle/libs.versions.toml') }}
+          key: phone-apk-${{ hashFiles('app/build.gradle.kts', 'app/src/main/java/**', 'app/src/main/res/**', 'app/src/main/jni/CMakeLists.txt', 'app/src/main/jni/librime_jni/**', 'gradle/libs.versions.toml') }}
       - uses: actions/setup-java@v6
         with:
           distribution: temurin

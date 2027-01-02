@@ -121,6 +121,10 @@ class Rime {
     return rime->get_option(session(), key.data());
   }
 
+  void setProperty(std::string_view key, std::string_view value) {
+    rime->set_property(session(), key.data(), value.data());
+  }
+
   std::string currentSchemaId() {
     char result[MAX_BUFFER_LENGTH];
     return rime->get_current_schema(session(), result, MAX_BUFFER_LENGTH)
@@ -256,6 +260,8 @@ extern "C" JNIEXPORT void JNICALL Java_com_osfans_trime_core_Rime_startupRime(
       type = 2;
     } else if (strcmp(message_type, "deploy") == 0) {
       type = 3;
+    } else if (strcmp(message_type, "property") == 0) {
+      type = 11;
     }
     auto vararg = JRef<jobjectArray>(
         env, env->NewObjectArray(1, GlobalRef->Object, nullptr));
@@ -343,6 +349,12 @@ extern "C" JNIEXPORT jboolean JNICALL
 Java_com_osfans_trime_core_Rime_getRimeOption(JNIEnv* env, jclass /* thiz */,
                                               jstring option) {
   return Rime::Instance().getOption(*CString(env, option));
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_osfans_trime_core_Rime_setRimeProperty(JNIEnv* env, jclass /* thiz */,
+                                                jstring name, jstring value) {
+  Rime::Instance().setProperty(*CString(env, name), *CString(env, value));
 }
 
 extern "C" JNIEXPORT jobjectArray JNICALL

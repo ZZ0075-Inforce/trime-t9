@@ -17,6 +17,7 @@ end
 local function preedit_of(spelling, typed)
   local out, pos, len = {}, 1, #typed
   for syllable in spelling:gmatch("%S+") do
+    while typed:sub(pos, pos) == " " do pos = pos + 1 end -- 左排選注音時加的間隔
     if pos > len then break end
     local text = ""
     for symbol in strip_tone(syllable):gmatch(SYMBOL) do
@@ -31,6 +32,7 @@ local function preedit_of(spelling, typed)
     end
     out[#out + 1] = text
   end
+  while typed:sub(pos, pos) == " " do pos = pos + 1 end
   if pos <= len then return nil end -- 對不上就保持原樣
   return table.concat(out, " ")
 end

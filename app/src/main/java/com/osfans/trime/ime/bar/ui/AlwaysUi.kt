@@ -39,6 +39,7 @@ class AlwaysUi(
         Toolbar,
         Clipboard,
         InlineSuggestion,
+        Prediction,
     }
 
     var currentState = State.Toolbar
@@ -70,6 +71,8 @@ class AlwaysUi(
 
     val inlineSuggestionsUi = InlineSuggestionsUi(ctx)
 
+    val predictionUi = PredictionUi(ctx, scope)
+
     val hideKeyboardButton = ToolButton(ctx, R.drawable.ic_baseline_arrow_drop_down_24, scope)
     private val rightMostButton =
         ViewAnimator(ctx).apply {
@@ -87,6 +90,7 @@ class AlwaysUi(
             add(buttonsUi.root, lParams(matchParent, matchParent))
             add(clipboardUi.root, lParams(matchParent, matchParent))
             add(inlineSuggestionsUi.root, lParams(matchParent, matchParent))
+            add(predictionUi.root, lParams(matchParent, matchParent))
         }
 
     override val root: ConstraintLayout = constraintLayout {
@@ -146,6 +150,7 @@ class AlwaysUi(
         hideKeyboardButton.refreshColors()
         buttonsUi.refreshColors()
         clipboardUi.refreshColors()
+        predictionUi.refreshColors()
     }
 
     private fun updateRightMostButton(state: State) {
@@ -156,7 +161,7 @@ class AlwaysUi(
 
     private fun updateLeftMostButton(state: State) {
         val buttonConfig =
-            if (state == State.Toolbar) {
+            if (state == State.Toolbar || state == State.Prediction) {
                 theme.toolBar.primaryButton
             } else {
                 theme.toolBar.buttons.firstOrNull()

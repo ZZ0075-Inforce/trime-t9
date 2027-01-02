@@ -7,9 +7,8 @@ package com.osfans.trime.ime.candidates.compact
 
 import android.content.Context
 import android.view.ViewGroup
-import androidx.core.view.updateLayoutParams
+import androidx.recyclerview.widget.RecyclerView
 import com.chad.library.adapter4.BaseQuickAdapter
-import com.google.android.flexbox.FlexboxLayoutManager
 import com.osfans.trime.core.CandidateProto
 import com.osfans.trime.data.theme.ThemeScope
 import com.osfans.trime.ime.candidates.CandidateItemUi
@@ -17,16 +16,11 @@ import com.osfans.trime.ime.candidates.CandidateViewHolder
 import splitties.dimensions.dp
 import splitties.views.dsl.core.matchParent
 import splitties.views.dsl.core.wrapContent
+import kotlin.math.max
 
 open class CompactCandidateViewAdapter(
     val scope: ThemeScope,
 ) : BaseQuickAdapter<CandidateProto, CandidateViewHolder>() {
-    init {
-        setHasStableIds(true)
-    }
-
-    override fun getItemId(position: Int): Long = items.getOrNull(position).hashCode().toLong()
-
     var total: Int = -1
         private set
 
@@ -36,12 +30,8 @@ open class CompactCandidateViewAdapter(
     var layoutMinWidth: Int = 0
         private set
 
-    var layoutFlexGrow: Float = 0f
-        private set
-
-    fun updateLayoutParams(minWidth: Int, flexGrow: Float) {
+    fun updateLayoutParams(minWidth: Int) {
         layoutMinWidth = minWidth
-        layoutFlexGrow = flexGrow
     }
 
     fun updateCandidates(
@@ -54,6 +44,15 @@ open class CompactCandidateViewAdapter(
         this.highlightedIdx = highlightedIndex
     }
 
+    /** Adds the candidates that follow the loaded ones, [end] tells that there are no more. */
+    fun appendCandidates(
+        data: Array<CandidateProto>,
+        end: Boolean,
+    ) {
+        addAll(data.toList())
+        if (end) total = items.size
+    }
+
     override fun onCreateViewHolder(
         context: Context,
         parent: ViewGroup,
@@ -62,7 +61,7 @@ open class CompactCandidateViewAdapter(
         val ui = CandidateItemUi(context, scope)
         ui.root.apply {
             minimumWidth = dp(40)
-            layoutParams = FlexboxLayoutManager.LayoutParams(wrapContent, matchParent)
+            layoutParams = RecyclerView.LayoutParams(wrapContent, matchParent)
         }
         return CandidateViewHolder(ui)
     }
@@ -78,9 +77,6 @@ open class CompactCandidateViewAdapter(
         holder.text = item.text
         holder.comment = item.comment
         holder.idx = position // unused
-        holder.ui.root.updateLayoutParams<FlexboxLayoutManager.LayoutParams> {
-            minWidth = this@CompactCandidateViewAdapter.layoutMinWidth
-            flexGrow = this@CompactCandidateViewAdapter.layoutFlexGrow
-        }
+        holder.ui.root.run { minimumWidth = max(dp(40), layoutMinWidth) }
     }
 }

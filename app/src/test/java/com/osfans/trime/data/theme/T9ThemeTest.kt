@@ -27,6 +27,14 @@ class T9ThemeTest :
                 ThemeDiagnostics.presetDiagnostics(theme.presetKeys).shouldBeEmpty()
             }
 
+            Then("the punctuation column makes room for the readings in both layouts") {
+                listOf("t9_zhuyin", "t9_zhuyin_classic").forEach { keyboard ->
+                    theme.presetKeyboards.getValue(keyboard).keys
+                        .filter { it.readingList }
+                        .map { it.click } shouldBe listOf("？", "！", "…", "：").map { KeyActionToken.Plain(it) }
+                }
+            }
+
             Then("the space keys slide after a hold and flick to the other keyboard") {
                 listOf("t9_zhuyin" to "sk_space", "letter" to "sk_space_en").forEach { (keyboard, name) ->
                     val action = KeyAction(KeyActionToken.Plain(name), theme.presetKeys)

@@ -18,7 +18,9 @@ import com.osfans.trime.util.matchesAny
 import com.osfans.trime.util.removeRegexSet
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -74,6 +76,13 @@ object ClipboardHelper :
         launch { removeOutdated() }
     }
 
+    private val expiryPref = clipPref.clipboardExpiry
+
+    @Keep
+    private val expiryListener = PreferenceDelegate.OnChangeListener<AppPrefs.Clipboard.ClipboardExpiry> { _, _ ->
+        removeExpired()
+    }
+
     private val compareRules: Set<Regex> by lazy {
         val rules by clipPref.clipboardCompareRules
         rules
@@ -109,6 +118,8 @@ object ClipboardHelper :
         enabledPref.registerOnChangeListener(enabledListener)
         limitListener.onChange(limitPref.key, limitPref.getValue())
         limitPref.registerOnChangeListener(limitListener)
+        expiryPref.registerOnChangeListener(expiryListener)
+        removeExpired()
         launch { updateItemCount() }
     }
 
@@ -118,9 +129,38 @@ object ClipboardHelper :
 
     fun allBeans() = clbDao.allBeans()
 
+    /** The clips that contain [query], pinned ones first. */
+    suspend fun search(
+        query: String,
+        limit: Int = 50,
+    ): List<DatabaseBean> = clbDao.search(query.replace(likeWildcards, "\\\\$0"), limit)
+
+    private val likeWildcards = Regex("[\\\\%_]")
+
+    private var expiryJob: Job? = null
+
+    /** Clears the clips that are past their time, and comes back when the next one is. */
+    fun removeExpired() {
+        expiryJob?.cancel()
+        expiryJob = launch {
+            while (true) {
+                val lifetime = expiryPref.getValue().millis ?: return@launch
+                clbDao.deletedUnpinnedEarlierThan(System.currentTimeMillis() - lifetime + 1)
+                updateItemCount()
+                val oldest = clbDao.oldestUnpinned() ?: return@launch
+                delay((oldest + lifetime - System.currentTimeMillis()).coerceAtLeast(1_000L))
+            }
+        }
+    }
+
     suspend fun pin(id: Int) = clbDao.updatePinned(id, true)
 
-    suspend fun unpin(id: Int) = clbDao.updatePinned(id, false)
+    /** The clip starts its time anew, it would vanish at once if it was pinned for longer than that. */
+    suspend fun unpin(id: Int) {
+        clbDao.updateTime(id, System.currentTimeMillis())
+        clbDao.updatePinned(id, false)
+        removeExpired()
+    }
 
     suspend fun updateText(
         id: Int,
@@ -183,6 +223,7 @@ object ClipboardHelper :
                     clbDao.find(bean.text)?.let {
                         updateLastBean(it.copy(time = bean.time))
                         clbDao.updateTime(it.id, bean.time)
+                        removeExpired()
                         return@withLock
                     }
                     val insertedBean =
@@ -194,6 +235,7 @@ object ClipboardHelper :
                         }
                     updateLastBean(insertedBean)
                     updateItemCount()
+                    removeExpired()
                 } catch (exception: Exception) {
                     Timber.w("Failed to update clipboard database: $exception")
                     updateLastBean(bean)

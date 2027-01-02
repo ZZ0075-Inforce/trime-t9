@@ -235,6 +235,17 @@
     <string name="backup">Backup</string>
     <string name="restore">Restore</string>
     <string name="clipboard_listening">Clipboard listening</string>
+    <string name="clipboard_expiry">Clear unpinned clips</string>
+    <string name="clipboard_expiry_one_hour">After 1 hour</string>
+    <string name="clipboard_expiry_one_day">After 1 day</string>
+    <string name="clipboard_expiry_never">Never</string>
+    <string name="clipboard_search">Search the clipboard</string>
+    <string name="clipboard_tip">Tip</string>
+    <string name="clipboard_tip_copy">Text you copy shows up here</string>
+    <string name="clipboard_tip_pin_one_hour">Pin a clip to keep it from being cleared after 1 hour</string>
+    <string name="clipboard_tip_pin_one_day">Pin a clip to keep it from being cleared after 1 day</string>
+    <string name="clipboard_tip_swipe">Swipe a clip to delete it</string>
+    <string name="clipboard_search_empty">No clip with this text</string>
     <string name="clipboard_return_after_paste">Return after pasting</string>
     <string name="source_code">Source code</string>
     <string name="git_repo">Git repository</string>

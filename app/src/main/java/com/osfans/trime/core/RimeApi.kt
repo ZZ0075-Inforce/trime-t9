@@ -81,6 +81,12 @@ interface RimeApi {
 
     suspend fun getRuntimeOption(option: String): Boolean
 
+    /** Sets a session property, the channel to the scripts of the schema, and publishes what it changed. */
+    suspend fun setRuntimeProperty(
+        name: String,
+        value: String,
+    )
+
     suspend fun setNullInputType(value: Boolean)
 
     suspend fun getCandidates(

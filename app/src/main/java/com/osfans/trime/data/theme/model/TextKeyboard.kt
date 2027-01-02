@@ -89,6 +89,8 @@ data class TextKeyboard(
         val paging: KeyActionToken? = null,
         val combo: KeyActionToken? = null,
         val ascii: KeyActionToken? = null,
+        /** The readings of the syllable at hand take the place of the keys marked so, while typing. */
+        val readingList: Boolean = false,
     ) {
         companion object {
             val DEFAULTS = TextKey()

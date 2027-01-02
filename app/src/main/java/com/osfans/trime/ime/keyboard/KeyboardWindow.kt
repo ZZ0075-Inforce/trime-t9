@@ -193,6 +193,8 @@ class KeyboardWindow(di: DI) :
             currentKeyboard = it
         }
 
+        view.setReadings(readings)
+
         view.let {
             keyboardView.apply {
                 (it.parent as? android.view.ViewGroup)?.removeView(it)
@@ -377,6 +379,14 @@ class KeyboardWindow(di: DI) :
 
     override fun onRimeSchemaUpdated(schema: SchemaItem) {
         switchKeyboard(".default")
+    }
+
+    private var readings: List<String> = emptyList()
+
+    override fun onRimePropertyUpdated(value: RimeMessage.PropertyMessage.Data) {
+        if (value.name != KeyboardView.READINGS_PROPERTY) return
+        readings = value.value.split(' ').filter { it.isNotEmpty() }
+        currentKeyboardView?.setReadings(readings)
     }
 
     override fun onRimeOptionUpdated(value: RimeMessage.OptionMessage.Data) {

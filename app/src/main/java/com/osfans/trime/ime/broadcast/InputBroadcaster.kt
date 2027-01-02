@@ -54,6 +54,14 @@ class InputBroadcaster : InputBroadcastReceiver {
         receivers.forEach { it.onRimeOptionUpdated(value) }
     }
 
+    override fun onRimePropertyUpdated(value: RimeMessage.PropertyMessage.Data) {
+        receivers.forEach { it.onRimePropertyUpdated(value) }
+    }
+
+    override fun onPredictionUpdate(words: List<String>) {
+        receivers.forEach { it.onPredictionUpdate(words) }
+    }
+
     override fun onCandidateListUpdate(data: Candidates.Bulk) {
         receivers.forEach { it.onCandidateListUpdate(data) }
     }

@@ -22,6 +22,10 @@ interface InputBroadcastReceiver {
 
     fun onRimeOptionUpdated(value: RimeMessage.OptionMessage.Data) {}
 
+    fun onRimePropertyUpdated(value: RimeMessage.PropertyMessage.Data) {}
+
+    fun onPredictionUpdate(words: List<String>) {}
+
     fun onCandidateListUpdate(data: Candidates.Bulk) {}
 
     fun onCompositionUpdate(data: CompositionProto) {}

@@ -82,6 +82,9 @@ class Rime :
     private var lastAsciiTipsText = ""
     private var pagingMode = false
 
+    /** The menu holds predictions for the next word, nothing is being composed. */
+    private var predicting = false
+
     init {
         if (lifecycle.currentState != RimeLifecycle.State.STOPPED) {
             throw IllegalStateException("Rime has already been created!")
@@ -261,6 +264,14 @@ class Rime :
         getRimeOption(option)
     }
 
+    override suspend fun setRuntimeProperty(
+        name: String,
+        value: String,
+    ): Unit = withRimeContext {
+        setRimeProperty(name, value)
+        emitResponse()
+    }
+
     override suspend fun setNullInputType(value: Boolean) = withRimeContext {
         isNullInputType = value
     }
@@ -323,6 +334,7 @@ class Rime :
     private fun emitResponse(commit: CommitProto? = null) {
         val response = getRimeResponse(pagingMode)
         handleRimeMessage(4, arrayOf(commit ?: response.commit))
+        if (emitPrediction(response)) return
         handlePreedit(response.composition)
         if (response.composition.length <= 0 && lastAsciiTipsText != asciiTipsText(response.status)) {
             showAsciiSwitchTips(response.status)
@@ -333,6 +345,34 @@ class Rime :
         }
         handleRimeMessage(8, arrayOf(response.status))
     }
+
+    /**
+     * A menu without any input is a guess at the next word. Everything else in the
+     * app should see an idle engine then, so the guesses travel in their own message.
+     *
+     * @return whether [response] was such a prediction
+     */
+    private fun emitPrediction(response: RimeResponse): Boolean {
+        val candidates = response.candidates
+        val wasPredicting = predicting
+        predicting = candidates.candidates.isNotEmpty() &&
+            response.composition.length <= 0 &&
+            getRimeRawInput().isEmpty()
+        if (!predicting) {
+            if (wasPredicting) handleRimeMessage(12, arrayOf(emptyList<String>()))
+            return false
+        }
+        handlePreedit(CompositionProto())
+        when (candidates) {
+            is Candidates.Paged -> handleRimeMessage(7, arrayOf(Candidates.Paged()))
+            is Candidates.Bulk -> handleRimeMessage(9, arrayOf(Candidates.Bulk()))
+        }
+        handleRimeMessage(8, arrayOf(response.status.idle()))
+        handleRimeMessage(12, arrayOf(candidates.candidates.map { it.text }))
+        return true
+    }
+
+    private fun StatusProto.idle() = if (predicting) copy(isComposing = false) else this
 
     private fun handlePreedit(composition: CompositionProto) {
         val mode = if (isNullInputType) {
@@ -357,13 +397,13 @@ class Rime :
     private fun handleRimeMessage(it: RimeMessage<*>) {
         when (it) {
             is RimeMessage.SchemaMessage -> {
-                statusCached = getRimeStatus()
+                statusCached = getRimeStatus().idle()
                 schemaCached = RimeSchema(it.data.id)
             }
 
             is RimeMessage.OptionMessage -> {
                 // Option change won't trigger response update
-                val status = getRimeStatus()
+                val status = getRimeStatus().idle()
                 statusCached = status
                 updateSchemaCached(status)
                 if (it.data.option == "ascii_mode") {
@@ -539,6 +579,12 @@ class Rime :
 
         @JvmStatic
         external fun getRimeOption(option: String): Boolean
+
+        @JvmStatic
+        external fun setRimeProperty(
+            name: String,
+            value: String,
+        )
 
         @JvmStatic
         external fun getRimeSchemaList(): Array<SchemaItem>

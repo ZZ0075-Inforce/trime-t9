@@ -6,7 +6,7 @@
 schema:
   schema_id: t9_zhuyin_classic
   name: 九鍵注音・按鍵手機排列
-  version: "2027.01.2"
+  version: "2027.01.3"
   description: |
     給同文輸入法（Trime）用的九鍵注音。
     聲調可打可不打；長按按鍵可以指定是哪一個注音。
@@ -20,11 +20,15 @@ switches:
     states: [ ，。, ，． ]
   - name: full_shape
     states: [ 半形, 全形 ]
+  - name: prediction
+    reset: 1
+    states: [ 不猜下一個詞, 猜下一個詞 ]
 
 engine:
   processors:
+    - lua_processor@*t9_zhuyin_predict*processor   # 沒打字時猜下一個詞
     - ascii_composer
-    - lua_processor@*t9_zhuyin_keys   # 聲調輪流鍵、清空鍵（SwiftKey 風格的鍵盤用）
+    - lua_processor@*t9_zhuyin_keys   # 聲調輪流鍵、清空鍵、左排注音
     - speller
     - punctuator
     - selector
@@ -36,6 +40,7 @@ engine:
     - punct_segmentor
     - fallback_segmentor
   translators:
+    - lua_translator@*t9_zhuyin_predict*translator
     - punct_translator
     - script_translator
   filters:

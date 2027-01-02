@@ -75,6 +75,7 @@ class Key(
     private val labelSymbol = keyDef?.labelSymbol ?: ""
     val hint: String = keyDef?.hint ?: ""
     val popup = keyDef?.popup ?: emptyList()
+    val isReadingList: Boolean = keyDef?.readingList ?: false
 
     val keyTextSize: Float = keyDef?.keyTextSize ?: 0f
     val symbolTextSize: Float = keyDef?.symbolTextSize ?: 0f

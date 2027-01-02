@@ -10,8 +10,11 @@ import android.content.Intent
 import android.graphics.Typeface
 import android.view.View
 import androidx.lifecycle.lifecycleScope
+import androidx.paging.LoadState
 import androidx.paging.Pager
 import androidx.paging.PagingConfig
+import androidx.recyclerview.widget.ConcatAdapter
+import androidx.recyclerview.widget.GridLayoutManager
 import com.osfans.trime.R
 import com.osfans.trime.data.db.ClipboardHelper
 import com.osfans.trime.data.db.CollectionHelper
@@ -31,7 +34,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.kodein.di.DI
 import org.kodein.di.instance
-import splitties.views.recyclerview.verticalLayoutManager
 
 class ClipboardWindow(di: DI, private val initialTab: Int = 0) : BoardWindow.BarBoardWindow(di) {
 
@@ -39,6 +41,8 @@ class ClipboardWindow(di: DI, private val initialTab: Int = 0) : BoardWindow.Bar
     private val windowManager: BoardWindowManager by instance()
     private val scope: ThemeScope by instance()
     private val theme: Theme get() = scope.theme
+
+    private val search: ClipboardSearchDelegate by instance()
 
     private lateinit var clipboardLayout: ClipboardLayout
     private lateinit var clipboardPagesAdapter: ClipboardPagesAdapter
@@ -53,6 +57,7 @@ class ClipboardWindow(di: DI, private val initialTab: Int = 0) : BoardWindow.Bar
     private val collectionBeansPager by lazy {
         Pager(PagingConfig(pageSize = 16)) { CollectionHelper.allBeans() }
     }
+    private var clipboardTipsJob: Job? = null
     private var clipboardBeansSubmitJob: Job? = null
     private var collectionBeansSubmitJob: Job? = null
 
@@ -134,11 +139,14 @@ class ClipboardWindow(di: DI, private val initialTab: Int = 0) : BoardWindow.Bar
         }
     }
 
+    private val clipboardTipsAdapter by lazy { ClipboardTipsAdapter(scope) }
+
     private val clipboardPage by lazy {
         ClipboardPageUi(context).apply {
             recyclerView.apply {
-                layoutManager = verticalLayoutManager()
-                adapter = clipboardBeansAdapter
+                layoutManager = GridLayoutManager(context, COLUMNS)
+                adapter = ConcatAdapter(clipboardBeansAdapter, clipboardTipsAdapter)
+                clipboardBeansAdapter.attachSwipeToDelete(this)
             }
         }
     }
@@ -146,7 +154,7 @@ class ClipboardWindow(di: DI, private val initialTab: Int = 0) : BoardWindow.Bar
     private val collectionPage by lazy {
         ClipboardPageUi(context).apply {
             recyclerView.apply {
-                layoutManager = verticalLayoutManager()
+                layoutManager = GridLayoutManager(context, COLUMNS)
                 adapter = collectionBeansAdapter
             }
         }
@@ -163,11 +171,15 @@ class ClipboardWindow(di: DI, private val initialTab: Int = 0) : BoardWindow.Bar
         }
         viewPager.apply {
             adapter = clipboardPagesAdapter
+            // swiping sideways deletes a clip here, the tabs turn the pages
+            isUserInputEnabled = false
         }
         titleUi.apply {
             tabLayout.onConfigureTab(viewPager) { tabUi, position ->
                 configureTab(tabUi, position)
             }
+            searchButton.setOnClickListener { search.start() }
+            settingsButton.setOnClickListener { AppUtils.launchMainToClipboard(context) }
             deleteAllButton.setOnClickListener {
                 val currentItem = viewPager.currentItem
                 when (currentItem) {
@@ -226,7 +238,13 @@ class ClipboardWindow(di: DI, private val initialTab: Int = 0) : BoardWindow.Bar
 
     override fun onAttached() {
         wasAttached = true
+        ClipboardHelper.removeExpired()
         clipboardLayout.viewPager.setCurrentItem(initialTab, false)
+        clipboardTipsJob = service.lifecycleScope.launch {
+            clipboardBeansAdapter.loadStateFlow.collect {
+                if (it.refresh is LoadState.NotLoading) clipboardTipsAdapter.update(clipboardBeansAdapter.itemCount)
+            }
+        }
         clipboardBeansSubmitJob = service.lifecycleScope.launch {
             clipboardBeansPager.flow.collect {
                 clipboardBeansAdapter.submitData(it)
@@ -242,19 +260,25 @@ class ClipboardWindow(di: DI, private val initialTab: Int = 0) : BoardWindow.Bar
     override fun onDetached() {
         clipboardBeansAdapter.dismissPopupMenu()
         collectionBeansAdapter.dismissPopupMenu()
+        clipboardTipsJob?.cancel()
         clipboardBeansSubmitJob?.cancel()
         collectionBeansSubmitJob?.cancel()
     }
 
     override fun refreshColors() {
         if (!wasAttached) return
-        clipboardLayout.titleUi.deleteAllButton.refreshColors()
+        clipboardLayout.titleUi.refreshColors()
         clipboardLayout.titleUi.tabLayout.reconfigureTabs { tabUi, position ->
             configureTab(tabUi, position)
         }
         clipboardBeansAdapter.refreshColors()
         collectionBeansAdapter.refreshColors()
+        clipboardTipsAdapter.notifyDataSetChanged()
     }
 
     override fun onCreateBarView(): View = clipboardLayout.titleUi.root
+
+    companion object {
+        private const val COLUMNS = 2
+    }
 }

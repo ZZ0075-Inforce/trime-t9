@@ -400,17 +400,34 @@ class AppPrefs(
         companion object {
             const val CLIPBOARD_LISTENING = "clipboard_listening"
             const val CLIPBOARD_LIMIT = "clipboard_clipboard_limit"
+            const val CLIPBOARD_EXPIRY = "clipboard_expiry"
             const val CLIPBOARD_COMPARE_RULES = "clipboard_clipboard_compare"
             const val CLIPBOARD_OUTPUT_RULES = "clipboard_clipboard_output"
             const val CLIPBOARD_SUGGESTION = "clipboard_suggestion"
             const val CLIPBOARD_SUGGESTION_TIMEOUT = "clipboard_suggestion_timeout"
             const val CLIPBOARD_RETURN_AFTER_PASTE = "clipboard_return_after_paste"
         }
+
+        /** How long a clip that is not pinned is kept. */
+        enum class ClipboardExpiry(
+            override val stringRes: Int,
+            val millis: Long?,
+        ) : PreferenceDelegateEnum {
+            ONE_HOUR(R.string.clipboard_expiry_one_hour, 3_600_000L),
+            ONE_DAY(R.string.clipboard_expiry_one_day, 86_400_000L),
+            NEVER(R.string.clipboard_expiry_never, null),
+        }
+
         val clipboardListening = switch(R.string.clipboard_listening, CLIPBOARD_LISTENING, true)
         val clipboardLimit = int(
             R.string.clipboard_limit,
             CLIPBOARD_LIMIT,
             10,
+        ) { clipboardListening.getValue() }
+        val clipboardExpiry = enum(
+            R.string.clipboard_expiry,
+            CLIPBOARD_EXPIRY,
+            ClipboardExpiry.ONE_HOUR,
         ) { clipboardListening.getValue() }
         val clipboardCompareRules = editText(
             R.string.clipboard_compare_rules,

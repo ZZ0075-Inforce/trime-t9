@@ -9,7 +9,6 @@ import android.os.Build
 import android.util.Size
 import android.view.ContextThemeWrapper
 import android.view.View
-import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InlineSuggestion
@@ -86,6 +85,7 @@ class InputBarDelegate(override val di: DI) :
 
     private var isClipboardFresh: Boolean = false
     private var isInlineSuggestionPresent: Boolean = false
+    private var isPredictionPresent: Boolean = false
 
     @Keep
     private val onClipboardUpdateListener = ClipboardHelper.OnClipboardUpdateListener {
@@ -119,6 +119,10 @@ class InputBarDelegate(override val di: DI) :
             when {
                 isClipboardFresh -> AlwaysUi.State.Clipboard
                 isInlineSuggestionPresent -> AlwaysUi.State.InlineSuggestion
+
+                // the guesses give way to what was copied and to the password suggestions
+                isPredictionPresent -> AlwaysUi.State.Prediction
+
                 else -> AlwaysUi.State.Toolbar
             }
         if (newState == alwaysUi.currentState) return
@@ -162,6 +166,9 @@ class InputBarDelegate(override val di: DI) :
             clipboardUi.dismiss.setOnClickListener {
                 dismissClipboardSuggestion()
             }
+            predictionUi.onPick = { index ->
+                rime.launchOnReady { it.selectCandidate(index, global = true) }
+            }
         }
     }
 
@@ -172,25 +179,7 @@ class InputBarDelegate(override val di: DI) :
         evalAlwaysUiState()
     }
 
-    /** Swiping down on the candidates opens the full page, swiping up closes it. */
-    private val candidateSwipeListener by lazy {
-        CandidateSwipeListener(ViewConfiguration.get(context).scaledTouchSlop * 2) { down ->
-            when (unrollButtonStateMachine.currentState) {
-                UnrollButtonStateMachine.State.ClickToAttachWindow -> if (down) {
-                    windowManager.attachWindow(FlexboxUnrolledCandidateWindow(di))
-                }
-
-                UnrollButtonStateMachine.State.ClickToDetachWindow -> if (!down) {
-                    windowManager.attachWindow(KeyboardWindow)
-                }
-
-                UnrollButtonStateMachine.State.Hidden -> {}
-            }
-        }
-    }
-
     private val candidateUi by lazy {
-        candidate.view.addOnItemTouchListener(candidateSwipeListener)
         CandidateUi(context, scope, candidate.view).apply {
             unrollButton.apply {
                 onSwipe = swipeDownHideKeyboardCallback
@@ -249,6 +238,12 @@ class InputBarDelegate(override val di: DI) :
             QuickBarStateMachine.TransitionEvent.CandidatesUpdated,
             QuickBarStateMachine.BooleanKey.CandidateEmpty to data.candidates.isEmpty(),
         )
+    }
+
+    override fun onPredictionUpdate(words: List<String>) {
+        isPredictionPresent = words.isNotEmpty()
+        alwaysUi.predictionUi.setWords(words)
+        evalAlwaysUiState()
     }
 
     private fun switchUiByState(state: QuickBarStateMachine.State) {
@@ -336,6 +331,7 @@ class InputBarDelegate(override val di: DI) :
         val suggestions = response.inlineSuggestions
         if (suggestions.isEmpty()) {
             isInlineSuggestionPresent = false
+            evalAlwaysUiState()
             return true
         }
         var pinned: InlineSuggestion? = null

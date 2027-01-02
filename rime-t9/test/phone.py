@@ -70,7 +70,7 @@ uid = re.search(r"userId=(\d+)|uid=(\d+)", sh(f"dumpsys package {PKG}"))
 uid = next(g for g in uid.groups() if g)
 ext = f"/data/media/0/Android/data/{PKG}/files/rime"
 sh(f"mkdir -p {ext}/lua")
-for f in ("t9_zhuyin.schema.yaml", "t9_zhuyin_classic.schema.yaml", "t9_zhuyin_app.trime.yaml", "lua/t9_zhuyin_keys.lua", "lua/t9_zhuyin_preedit.lua"):
+for f in ("t9_zhuyin.schema.yaml", "t9_zhuyin_classic.schema.yaml", "t9_zhuyin_app.trime.yaml", "t9_zhuyin_predict.txt", "lua/t9_zhuyin_data.lua", "lua/t9_zhuyin_keys.lua", "lua/t9_zhuyin_predict.lua", "lua/t9_zhuyin_preedit.lua"):
     adb("push", f"rime-t9/{f}", f"{ext}/{f}")
 adb("push", "rime-t9/test/t9_zhuyin.dict.yaml", f"{ext}/t9_zhuyin.dict.yaml")
 open("/tmp/default.custom.yaml", "w").write("patch:\n  schema_list:\n    - schema: t9_zhuyin\n")
@@ -124,6 +124,7 @@ print("鍵盤範圍", top, bottom, "螢幕", im.size)
 W, H = im.width, bottom - top
 COL = {0: 8.5, 1: 28, 2: 50, 3: 72, 4: 91.5}
 xy = lambda px, row: (round(W * px / 100), round(top + H * (row + .5) / 5))
+bar = top - round(22 * D)
 KEY = {k: xy(COL[c], r) for k, (r, c) in {
     "ㄅ": (0, 1), "ㄍ": (0, 2), "ㄓ": (0, 3), "del": (0, 4), "ㄆ": (1, 1), "ㄎ": (1, 2), "ㄔ": (1, 3), "clear": (1, 4),
     "ㄇ": (2, 1), "ㄏ": (2, 2), "ㄕ": (2, 3), "@": (2, 4), "：": (3, 0), "ㄈ": (3, 1), "tone": (3, 2), "ㄖ": (3, 3)}.items()}
@@ -243,6 +244,85 @@ def percent():
     print("通過" if good else "失敗", "鍵盤高度 130%：增加", a and b and a - b, "像素，應為", want)
 
 
+def ok(name, good, note=""):
+    results.append(bool(good)); print("通過" if good else "失敗", name, note, flush=True)
+
+
+def same(a, b, box):
+    return a.crop(box).tobytes() == b.crop(box).tobytes()
+
+
+def tap_at(px, py):
+    sh(f"input tap {round(px)} {round(py)}"); time.sleep(.6)
+
+
+def reading(n):
+    """左排的第 n 格（從 0 算），一次看得到 5 格。"""
+    tap_at(W * .085, top + H * .8 * (n + .5) / 5)
+
+
+def sideways():
+    """候選列左右滑，滑到後面還能選；往下滑不再展開；⌄ 展開整頁。"""
+    strip, keys = (0, bar - round(18 * D), W - round(44 * D), bar + round(18 * D)), (0, top + 20, W, bottom)
+    zhuyin("ㄕ"); time.sleep(.5); a = shot("候選")
+    swipe((W // 3, bar), 20, 400, 200); ok("候選列往下滑不再展開", same(a, shot("往下滑"), keys))
+    swipe((W * 2 // 3, bar), -W // 2, 0, 300); b = shot("候選往左滑"); ok("候選列可以左右滑", not same(a, b, strip) and same(a, b, keys))
+    for _ in range(12): swipe((W * 2 // 3, bar), -W // 2, 0, 80)
+    c = shot("候選滑到後面"); tap_at(W * .4, bar); got = text()
+    ok("滑到後面的候選選得到", got and len(got) == 1 and not same(b, c, strip), repr(got)); wipe()
+    zhuyin("ㄕ"); time.sleep(.5); a = shot("候選"); tap_at(W - 50, bar); ok("⌄ 展開整頁", not same(a, shot("候選展開"), keys))
+    tap_at(W - 50, bar); ok("⌃ 收起", same(a, shot("候選收起"), keys)); wipe()
+
+
+def readings():
+    """左排：先選好前面的詞，再用讀音限定後面的字；標點在沒打字時回來。"""
+    left = (0, top, round(W * .17), top + round(H * .8))
+    idle = shot("左排沒打字"); zhuyin("ㄐㄧㄣˉㄊㄧㄢˉㄅㄠˉ"); time.sleep(.5); a = shot("左排讀音")
+    ok("打字時左排改列讀音", not same(idle, a, left))
+    tap_at((4 + 82 + 30) * D, bar); b = shot("選了今天"); ok("選了前面的詞，左排換成下一個音", not same(a, b, left))
+    reading(2); c = shot("限定ㄅㄠ"); tap("space"); time.sleep(.5); check("左排點ㄅㄠ", text(), "今天包"); wipe()
+    zhuyin("ㄐㄧㄣˉㄊㄧㄢˉㄅㄠˉ"); time.sleep(.5); tap_at((4 + 82 + 30) * D, bar); reading(2); reading(1)
+    shot("改成ㄉㄡ"); tap("space"); time.sleep(.5); check("左排改點ㄉㄡ", text(), "今天都"); wipe()
+    ok("沒打字時左排是標點", same(idle, shot("左排回標點"), left)); reading(0); check("左排的標點", text(), "？"); wipe()
+
+
+def prediction():
+    """沒在打字時列出下一個詞，點了接上去；空白鍵照樣是空白。"""
+    zhuyin("ㄐㄧㄣˉㄊㄧㄢˉ"); tap("space"); time.sleep(.8); a = shot("預測"); tap_at(74 * D, bar); got = text()
+    ok("點預測的詞接上去", got and re.fullmatch("今天[一-鿿]{1,4}", got), repr(got)); shot("預測下一個")
+    tap("space"); time.sleep(.5); check("預測時按空白是空白", text(), (got or "") + " "); wipe()
+    time.sleep(.6); b = shot("句首預測"); tap_at(74 * D, bar); got = text()
+    ok("清空後列出句首的詞", got and re.fullmatch("[一-鿿]{1,4}", got), repr(got)); wipe()
+
+
+def clips():
+    return sh(f"sqlite3 /data/user/0/{PKG}/databases/clipboard.db 'select text,pinned from t_data order by pinned desc,time desc'").split()
+
+
+def copy(word):
+    wipe(); sh(f"input text {word}"); time.sleep(.5); sh("input keycombination 113 29"); time.sleep(.3); sh("input keyevent 278"); time.sleep(.8)
+
+
+def open_clipboard():
+    tap_at(22 * D, bar); time.sleep(1)
+
+
+def clipboard():
+    """剪貼簿：兩欄、釘選、滑動刪除、搜尋、貼上、1 小時後清除。"""
+    card = lambda col, row: (W * (.25 + .5 * col), top + (4 + 46 + 92 * row) * D)
+    for w in ("apple", "banana", "cherry"): copy(w)
+    wipe(); print("剪貼簿內容", clips()); tap("clear"); open_clipboard(); shot("剪貼簿")
+    px, py = card(1, 0); tap_at(W - (4 + 5 + 17) * D, top + (4 + 5 + 34 + 6 + 17) * D); time.sleep(.8); shot("釘選")
+    got = clips(); ok("釘選的排最前面", got[:1] == ["banana|1"], got)
+    px, py = card(1, 0); swipe((round(px - 60), round(py)), -W // 2, 0, 150); time.sleep(.8); got = clips(); ok("滑動刪除", got == ["banana|1", "apple|0"], got); shot("滑動刪除")
+    size = 44 * D; tap_at(W - size * 2.5, bar); time.sleep(1); im = shot("搜尋"); ok("搜尋時還有鍵盤", shown())
+    swipe("space", -200); tap("q"); time.sleep(.5); shot("搜尋不到"); ok("搜尋的字沒有打進輸入欄", text() in ("", None) or "q" not in text(), repr(text()))
+    sh("input keyevent 4"); time.sleep(1); sh(FIELD); time.sleep(2); tap("clear"); open_clipboard(); px, py = card(0, 0); tap_at(px - 60, py); time.sleep(.6); check("點卡片貼上", text(), "banana")
+    old = int(time.time() * 1000) - 2 * 3600 * 1000; wipe(); sh(f"am force-stop {PKG}")
+    print(sh(f"sqlite3 /data/user/0/{PKG}/databases/clipboard.db 'update t_data set time={old}'")); sh(f"ime enable {IME}; ime set {IME}"); sh(FIELD); time.sleep(5)
+    got = clips(); ok("過了 1 小時只留釘選的", got == ["banana|1"], got)
+
+
 def drive():
     global x, y
     wipe(); zhuyin("ㄋㄧˇㄏㄠˇ"); shot("你好"); tap("space"); time.sleep(.5); check("你好，空白選字", text(), "你好")
@@ -252,16 +332,14 @@ def drive():
     wipe(); tap("ㄅ", "space"); shot("注音符號")
     tap("clear"); x, y = KEY["ㄍ"]; sh(f"input swipe {x} {y} {x} {y} 700"); time.sleep(.6); shot("長按")
     sh(f"input tap {x} {y - 160}"); time.sleep(.5); tap("space"); time.sleep(.5); shot("長按後"); wipe()
-    zhuyin("ㄕ"); time.sleep(.5); im0 = shot("候選"); swipe((W // 3, top - round(22 * D)), 20, 400, 200); im1 = shot("候選展開")
-    results.append((im0.crop((0, top + 20, W, bottom)).tobytes()) != (im1.crop((0, top + 20, W, bottom)).tobytes())); print("通過" if results[-1] else "失敗", "候選列往下滑展開")
-    sh(f"input tap {W - 50} {top - round(22 * D)}"); time.sleep(1); shot("候選收起")
+    sideways(); readings(); prediction()
     wipe(); swipe("space", -200); shot("英文"); tap("a", "b") if "b" in KEY else tap("a"); tap("shift", "s"); time.sleep(.3)
     x, y = KEY["shift"]; sh(f"input tap {x} {y} & sleep 0.12; input tap {x} {y}"); time.sleep(.5); shot("大寫鎖定"); tap("d", "f"); time.sleep(.5)
     check("英文、單次大寫、鎖定大寫", text(), "aSDF")
     swipe("space", 200); shot("回注音"); wipe(); zhuyin("ㄨㄛˇ"); tap("space"); time.sleep(.5); check("滑回注音再打", text(), "我")
-    sh(f"input tap {round(22 * D)} {top - round(22 * D)}"); time.sleep(1.5); shot("剪貼簿")
-    sh(f"input tap {round(22 * D)} {top - round(22 * D)}"); time.sleep(1); sh(f"input tap {W - round(22 * D)} {top - round(22 * D)}"); time.sleep(1.5); shot("選單")
-    sh("input keyevent 4"); time.sleep(1)
+    sh(f"input tap {W - round(22 * D)} {bar}"); time.sleep(1.5); shot("選單")
+    sh("input keyevent 4"); time.sleep(1); sh(FIELD); time.sleep(2)
+    clipboard()
 
 try:
     drive(); restarts(); percent()

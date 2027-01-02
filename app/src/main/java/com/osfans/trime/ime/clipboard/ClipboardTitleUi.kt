@@ -12,6 +12,7 @@ import com.osfans.trime.data.theme.ThemeScope
 import com.osfans.trime.ime.bar.ui.ToolButton
 import com.osfans.trime.ime.core.InputTabLayout
 import splitties.dimensions.dp
+import splitties.views.dsl.constraintlayout.before
 import splitties.views.dsl.constraintlayout.centerVertically
 import splitties.views.dsl.constraintlayout.constraintLayout
 import splitties.views.dsl.constraintlayout.endOfParent
@@ -28,6 +29,10 @@ class ClipboardTitleUi(override val ctx: Context, private val scope: ThemeScope)
 
     val deleteAllButton = ToolButton(ctx, R.drawable.ic_baseline_delete_sweep_24, scope)
 
+    val searchButton = ToolButton(ctx, R.drawable.ic_baseline_search_24, scope)
+
+    val settingsButton = ToolButton(ctx, R.drawable.ic_baseline_settings_24, scope)
+
     private val size = theme.style.run { candidateViewHeight + commentHeight }
 
     override val root = constraintLayout {
@@ -39,11 +44,32 @@ class ClipboardTitleUi(override val ctx: Context, private val scope: ThemeScope)
             },
         )
         add(
-            deleteAllButton,
+            settingsButton,
             lParams(dp(size), dp(size)) {
                 centerVertically()
                 endOfParent()
             },
         )
+        add(
+            deleteAllButton,
+            lParams(dp(size), dp(size)) {
+                centerVertically()
+                before(settingsButton)
+            },
+        )
+        add(
+            searchButton,
+            lParams(dp(size), dp(size)) {
+                centerVertically()
+                before(deleteAllButton)
+            },
+        )
+    }
+
+    /** Restyles the buttons after a scheme switch. */
+    fun refreshColors() {
+        searchButton.refreshColors()
+        deleteAllButton.refreshColors()
+        settingsButton.refreshColors()
     }
 }

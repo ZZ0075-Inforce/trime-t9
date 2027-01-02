@@ -62,6 +62,18 @@ interface DatabaseDao {
     @Query("SELECT * FROM ${DatabaseBean.TABLE_NAME} ORDER BY pinned DESC, time DESC")
     fun allBeans(): PagingSource<Int, DatabaseBean>
 
+    @Query(
+        "SELECT * FROM ${DatabaseBean.TABLE_NAME} WHERE text LIKE '%' || :escaped || '%' ESCAPE '\\' " +
+            "ORDER BY pinned DESC, time DESC LIMIT :limit",
+    )
+    suspend fun search(
+        escaped: String,
+        limit: Int,
+    ): List<DatabaseBean>
+
+    @Query("SELECT MIN(time) FROM ${DatabaseBean.TABLE_NAME} WHERE pinned=0")
+    suspend fun oldestUnpinned(): Long?
+
     @Query("SELECT * FROM ${DatabaseBean.TABLE_NAME} WHERE id=:id LIMIT 1")
     suspend fun get(id: Int): DatabaseBean?
 

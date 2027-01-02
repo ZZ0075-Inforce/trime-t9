@@ -60,6 +60,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.consumeEach
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import splitties.systemservices.clipboardManager
 import splitties.systemservices.inputMethodManager
@@ -95,6 +96,25 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
     private var composingText: String = ""
 
     private var cursorUpdateIndex = 0
+
+    /** Set while what is typed goes to a field of the keyboard instead of the app. */
+    var textSink: TextSink? = null
+        set(value) {
+            if (field === value) return
+            // leave nothing half typed behind
+            updateComposingText("")
+            field = value
+            postRimeJob { clearComposition() }
+            schedulePrediction()
+        }
+
+    private var predictionJob: Job? = null
+
+    /** The text before the cursor that the last guess was made for. */
+    private var predictedBefore: String? = null
+
+    /** What the engine committed last: it goes on guessing from there by itself. */
+    private var engineCommit: String? = null
 
     private val recreateInputViewPrefs: Array<PreferenceDelegate<*>> = arrayOf(
         prefs.keyboard.heightPercent,
@@ -216,6 +236,7 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         when (it) {
             is RimeMessage.CommitTextMessage -> {
                 if (!it.data.text.isNullOrEmpty()) {
+                    engineCommit = it.data.text
                     commitText(it.data.text)
                 }
             }
@@ -346,6 +367,10 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
     }
 
     private fun handleReturnKey() {
+        textSink?.let {
+            it.enter()
+            return
+        }
         val info = currentInputEditorInfo
         val action = EditorEnterAction.resolve(info.inputType, info.imeOptions, info.actionId, info.actionLabel)
         if (action == null) {
@@ -447,6 +472,7 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         cursorUpdateIndex += 1
         handleCursorUpdate(newSelStart, newSelEnd, candidatesStart, candidatesEnd, cursorUpdateIndex)
         inputView?.updateSelection(newSelStart, newSelEnd)
+        if (newSelStart == newSelEnd) schedulePrediction()
     }
 
     private fun handleCursorUpdate(
@@ -573,6 +599,9 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         postRimeJob {
             updateRimeOption(this)
         }
+        predictedBefore = null
+        if (!restarting) engineCommit = null
+        schedulePrediction()
         val (useVirtualKeyboard, useCandidatesView) =
             inputDeviceManager.evaluateOnStartInputView(attribute, this)
         if (useVirtualKeyboard) {
@@ -601,13 +630,44 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
             monitorCursorAnchor(false)
         }
         composingText = ""
+        predictionJob?.cancel()
         postRimeJob {
             clearComposition()
         }
         InputFeedbackManager.finishInput()
     }
 
+    /**
+     * Tells the schema what stands before the cursor, once the editor has settled,
+     * unless it got there by what the engine committed.
+     */
+    private fun schedulePrediction() {
+        predictionJob?.cancel()
+        predictionJob = lifecycleScope.launch {
+            delay(PREDICTION_DELAY)
+            if (composingText.isNotEmpty() || rime.run { statusCached }.isComposing) return@launch
+            val info = currentInputEditorInfo ?: return@launch
+            val ic = currentInputConnection ?: return@launch
+            val allowed = textSink == null && PredictionContext.isAllowed(info.inputType, info.imeOptions)
+            val before = if (allowed) ic.getTextBeforeCursor(PredictionContext.LENGTH, 0)?.toString() else null
+            if (before != null) {
+                if (before == predictedBefore) return@launch
+                predictedBefore = before
+                if (engineCommit?.let { before.endsWith(it) } == true) return@launch
+                engineCommit = null
+            } else {
+                predictedBefore = null
+            }
+            val value = PredictionContext.valueOf(before)
+            postRimeJob { setRuntimeProperty(PredictionContext.PROPERTY, value) }
+        }
+    }
+
     fun commitText(text: String) {
+        textSink?.let {
+            it.commitText(text)
+            return
+        }
         val ic = currentInputConnection ?: return
 
         // when composing text equals commit content, finish composing text as-is
@@ -704,6 +764,19 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         keyEventCode: Int,
         metaState: Int = meta(),
     ): Boolean {
+        textSink?.let {
+            when (keyEventCode) {
+                KeyEvent.KEYCODE_DEL -> it.deleteBackward()
+
+                KeyEvent.KEYCODE_ENTER -> it.enter()
+
+                else -> {
+                    val char = KeyEvent(0L, 0L, KeyEvent.ACTION_DOWN, keyEventCode, 0, metaState).unicodeChar
+                    if (char > 0) it.commitText(Character.toString(char))
+                }
+            }
+            return true
+        }
         val eventTime = SystemClock.uptimeMillis()
         if (metaState and KeyEvent.META_ALT_ON != 0) {
             sendDownKeyEvent(eventTime, KeyEvent.KEYCODE_ALT_LEFT)
@@ -946,6 +1019,10 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
     }
 
     internal fun updateComposingText(text: String) {
+        textSink?.let {
+            it.setComposingText(text)
+            return
+        }
         val ic = currentInputConnection ?: return
         ic.beginBatchEdit()
         if (composingText.isNotEmpty() || text.isNotEmpty()) {
@@ -1021,6 +1098,11 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         }
         dialog.show()
         showingDialog = dialog
+    }
+
+    companion object {
+        /** Long enough for the editor to report everything that one key did. */
+        private const val PREDICTION_DELAY = 120L
     }
 }
 

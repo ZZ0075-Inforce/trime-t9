@@ -235,6 +235,17 @@
     <string name="backup">備份</string>
     <string name="restore">還原</string>
     <string name="clipboard_listening">監聽剪貼簿</string>
+    <string name="clipboard_expiry">清除未釘選的項目</string>
+    <string name="clipboard_expiry_one_hour">1 小時後</string>
+    <string name="clipboard_expiry_one_day">1 天後</string>
+    <string name="clipboard_expiry_never">不清除</string>
+    <string name="clipboard_search">搜尋剪貼簿</string>
+    <string name="clipboard_tip">秘訣</string>
+    <string name="clipboard_tip_copy">你複製的文字會出現在這裡</string>
+    <string name="clipboard_tip_pin_one_hour">釘選項目，就不會在 1 小時後清掉</string>
+    <string name="clipboard_tip_pin_one_day">釘選項目，就不會在 1 天後清掉</string>
+    <string name="clipboard_tip_swipe">左右滑動項目就能刪除</string>
+    <string name="clipboard_search_empty">沒有符合的項目</string>
     <string name="clipboard_return_after_paste">貼上後返回</string>
     <string name="source_code">原始碼</string>
     <string name="git_repo">Git 儲存庫</string>

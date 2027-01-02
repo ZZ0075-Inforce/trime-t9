@@ -9,9 +9,8 @@ import android.content.res.Configuration
 import android.graphics.drawable.ShapeDrawable
 import android.graphics.drawable.shapes.RectShape
 import android.view.ContextThemeWrapper
-import androidx.core.view.updateLayoutParams
+import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.google.android.flexbox.FlexboxLayoutManager
 import com.osfans.trime.R
 import com.osfans.trime.core.Candidates
 import com.osfans.trime.daemon.RimeSession
@@ -58,17 +57,9 @@ class CompactCandidateDelegate(override val di: DI) :
         }
     }
 
-    private var layoutMinWidth = 0
-    private var layoutFlexGrow = 0f
-
-    /**
-     * (for [CompactCandidateMode.AUTO_FILL] only)
-     * Second layout pass is needed when:
-     * [^1] total candidates count < maxSpanCount && [^2] RecyclerView cannot display all of them
-     * In that case, displayed candidates should be stretched evenly (by setting flexGrow to 1.0f).
-     */
-    private var secondLayoutPassNeeded = false
-    private var secondLayoutPassDone = false
+    /** Counts the candidate lists, so that a late batch is not added to a newer list. */
+    private var generation = 0
+    private var isLoadingMore = false
 
     private val _unrolledCandidateOffset =
         MutableSharedFlow<Int>(
@@ -105,37 +96,30 @@ class CompactCandidateDelegate(override val di: DI) :
         }
     }
 
-    fun updateLayoutParams(minWidth: Int, flexGrow: Float) {
-        layoutMinWidth = minWidth
-        layoutFlexGrow = flexGrow
-    }
-
     val layoutManager by lazy {
-        object : FlexboxLayoutManager(context) {
-            override fun canScrollHorizontally(): Boolean = false
-
-            override fun canScrollVertically(): Boolean = false
-
+        object : LinearLayoutManager(context, HORIZONTAL, false) {
             override fun onLayoutCompleted(state: RecyclerView.State?) {
                 super.onLayoutCompleted(state)
-                val cnt = this.childCount
-                if (secondLayoutPassNeeded) {
-                    if (cnt < adapter.itemCount) {
-                        // [^2] RecyclerView can't display all candidates
-                        // update LayoutParams in onLayoutCompleted would trigger another
-                        // onLayoutCompleted, skip the second one to avoid infinite loop
-                        if (secondLayoutPassDone) return
-                        secondLayoutPassDone = true
-                        for (i in 0 until cnt) {
-                            getChildAt(i)!!.updateLayoutParams<LayoutParams> {
-                                flexGrow = 1f
-                            }
-                        }
-                    } else {
-                        secondLayoutPassNeeded = false
-                    }
-                }
-                refreshUnrolled(cnt)
+                // the full page goes on from the candidates that fit before any scrolling
+                if (itemCount == 0 || findFirstVisibleItemPosition() != 0) return
+                refreshUnrolled(max(1, findLastCompletelyVisibleItemPosition() + 1))
+            }
+        }
+    }
+
+    /** The engine hands out the candidates in batches, fetch the next one before the end comes into view. */
+    private fun loadMoreIfNeeded() {
+        val loaded = adapter.itemCount
+        if (isLoadingMore || adapter.total >= 0 || loaded == 0) return
+        if (layoutManager.findLastVisibleItemPosition() < loaded - LOAD_AHEAD) return
+        isLoadingMore = true
+        val current = generation
+        rime.launchOnReady { api ->
+            val more = api.getCandidates(loaded, BATCH_SIZE)
+            view.post {
+                if (current != generation) return@post
+                isLoadingMore = false
+                adapter.appendCandidates(more, end = more.size < BATCH_SIZE)
             }
         }
     }
@@ -151,15 +135,6 @@ class CompactCandidateDelegate(override val di: DI) :
     }
 
     val view by lazy {
-        object : RecyclerView(context) {
-            override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-                super.onSizeChanged(w, h, oldw, oldh)
-                if (fillStyle == CompactCandidateMode.AUTO_FILL) {
-                    val maxSpanCount = maxSpanCountPref.getValue()
-                    layoutMinWidth = w / maxSpanCount - separatorDrawable.intrinsicWidth
-                }
-            }
-        }
         context.recyclerView(R.id.candidate_view) {
             itemAnimator = null
             isFocusable = false
@@ -170,42 +145,40 @@ class CompactCandidateDelegate(override val di: DI) :
             adapter = this@CompactCandidateDelegate.adapter
             layoutManager = this@CompactCandidateDelegate.layoutManager
             addItemDecoration(FlexboxVerticalDecoration(separatorDrawable))
+            addOnScrollListener(
+                object : RecyclerView.OnScrollListener() {
+                    override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                        if (dx > 0) loadMoreIfNeeded()
+                    }
+                },
+            )
         }
     }
 
     override fun onCandidateListUpdate(data: Candidates.Bulk) {
         val (total, highlighted, candidates) = data
 
-        val maxSpanCount = maxSpanCountPref.getValue()
-
-        when (fillStyle) {
-            CompactCandidateMode.NEVER_FILL -> {
-                layoutMinWidth = 0
-                layoutFlexGrow = 0f
-                secondLayoutPassNeeded = false
-            }
-
-            CompactCandidateMode.AUTO_FILL -> {
-                layoutMinWidth = view.width / maxSpanCount - separatorDrawable.intrinsicWidth
-                layoutFlexGrow = if (candidates.size < maxSpanCount) 0f else 1f
-                // [^1] total candidates count < maxSpanCount
-                secondLayoutPassNeeded = candidates.size < maxSpanCount
-                secondLayoutPassDone = false
-            }
-
-            CompactCandidateMode.ALWAYS_FILL -> {
-                layoutMinWidth = 0
-                layoutFlexGrow = 1f
-                secondLayoutPassNeeded = false
-            }
+        // the bar scrolls, so nothing has to be stretched: filling only evens out the widths
+        val minWidth = if (fillStyle == CompactCandidateMode.AUTO_FILL) {
+            view.width / maxSpanCountPref.getValue() - separatorDrawable.intrinsicWidth
+        } else {
+            0
         }
 
-        adapter.updateLayoutParams(layoutMinWidth, layoutFlexGrow)
+        generation++
+        isLoadingMore = false
+        adapter.updateLayoutParams(minWidth)
         adapter.updateCandidates(candidates, total, highlighted)
+        layoutManager.scrollToPositionWithOffset(highlighted.coerceIn(0, max(0, candidates.size - 1)), 0)
 
-        // not sure why empty candidates won't trigger `FlexboxLayoutManager#onLayoutCompleted()`
+        // an empty list does not get through to `onLayoutCompleted()`
         if (candidates.isEmpty()) {
             refreshUnrolled(0)
         }
+    }
+
+    companion object {
+        private const val BATCH_SIZE = 48
+        private const val LOAD_AHEAD = 8
     }
 }
