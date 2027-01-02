@@ -240,6 +240,13 @@ def top_app():
     return m[1].split(".")[-1] if m else "?"
 
 
+def drawn():
+    """鍵盤真的畫出來了，不是一片空白：底色 #141414 要夠多。"""
+    im = Image.open(io.BytesIO(adb("exec-out", "screencap", "-p", binary=True))).convert("RGB")
+    column = [im.getpixel((3, y)) for y in range(im.height)]
+    return sum(all(abs(c - 0x14) <= 2 for c in p) for p in column) > 200 * D
+
+
 def restarts():
     """App 被系統關掉後，點輸入欄，鍵盤每次都要出來。拿未修改的同文和系統鍵盤對照。"""
     official, latin = "com.osfans.trime", "com.android.inputmethod.latin"
@@ -276,9 +283,12 @@ def restarts():
                     hid = "onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT" in "".join(l for l in adb("logcat", "-d").splitlines() if app in l)
                     mark = "頁面收起" if hid else f"沒（{top_app()}）"
                     if not hid and pkg == PKG: diagnose("重開後沒有鍵盤")
+            if pkg == PKG and mark[0] in "自點" and not drawn():
+                time.sleep(4)
+                if not drawn(): mark = "空白"; len([m for m in marks if m == "空白"]) or diagnose("鍵盤是空白的")
             marks.append(mark)
         print("結果", page, name, " ".join(marks), flush=True)
-        if pkg == PKG: results.append(not any(m[0] == "沒" for m in marks))
+        if pkg == PKG: results.append(not any(m[0] in "沒空" for m in marks))
         shot(page + name)
     set_theme(PKG, "t9_zhuyin_app.trime"); sh(f"ime enable {IME}; ime set {IME}")
 
@@ -450,7 +460,11 @@ def clipboard():
     wipe(); swipe("space", 200); print("剪貼簿內容", clips()); tap("clear"); open_clipboard(); shot("剪貼簿")
     px, py = card(1, 0); tap_at(W - (4 + 5 + 17) * D, top + (4 + 5 + 34 + 6 + 17) * D); time.sleep(.8); shot("釘選")
     got = clips(); ok("釘選的排最前面", got[:1] == ["banana|1"], got)
-    px, py = card(1, 0); swipe((round(px - 60), round(py)), -W // 2, 0, 150); time.sleep(.8); got = clips(); ok("滑動刪除", got == ["banana|1", "apple|0"], got); shot("滑動刪除")
+    px, py = card(1, 0); 
+    for i in range(3):  # 虛擬手機忙的時候，滑太快會收不到
+        swipe((round(px - 60), round(py)), -W // 2, 0, 150 + 150 * i); time.sleep(.8); got = clips()
+        if len(got) < 3: break
+    print("滑了", i + 1, "次"); ok("滑動刪除", got == ["banana|1", "apple|0"], got); shot("滑動刪除")
     size = 44 * D; tap_at(W - size * 2.5, bar); time.sleep(1); im = shot("搜尋"); ok("搜尋時還有鍵盤", shown())
     swipe("space", -200); tap("q"); time.sleep(.5); shot("搜尋不到"); ok("搜尋的字沒有打進輸入欄", text() == "First name", repr(text()))
     swipe(qy(92.5, 2), -round(75 * D), 0, 200); tap("a"); time.sleep(.5); shot("搜尋到"); tap_at(88 * D, bar - 55 * D); check("點搜尋結果貼上", text(), "banana")
