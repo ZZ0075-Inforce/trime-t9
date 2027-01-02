@@ -152,6 +152,10 @@ abstract class ClipboardAdapter(
                 viewHolder: RecyclerView.ViewHolder,
             ): Int = if (viewHolder is ViewHolder) super.getSwipeDirs(recyclerView, viewHolder) else 0
 
+            // measured against the list, and a card is only a part of its width
+            override fun getSwipeThreshold(viewHolder: RecyclerView.ViewHolder): Float =
+                0.5f * viewHolder.itemView.width / recyclerView.width.coerceAtLeast(1)
+
             override fun onMove(
                 recyclerView: RecyclerView,
                 viewHolder: RecyclerView.ViewHolder,
