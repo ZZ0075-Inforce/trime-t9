@@ -66,6 +66,30 @@ def check(name, got, want):
     print(("通過" if good else "失敗"), name, "得到", repr(got), "應為", repr(want), flush=True)
 
 
+def ok(name, good, note=""):
+    results.append(bool(good)); print("通過" if good else "失敗", name, note, flush=True)
+
+
+def finish():
+    """印出結果和截圖，結束。"""
+    log = adb("logcat", "-d")
+    crash = [l for l in log.splitlines() if "FATAL EXCEPTION" in l or ("AndroidRuntime" in l and PKG in l) or "Fatal signal" in l]
+    print("當機記錄", len(crash)); print("\n".join(crash[:20]))
+    print("\n".join(l for l in log.splitlines() if re.search(r"(?i)rime|lua|theme", l) and re.search(r" [EF] ", l))[:4000])
+    print(f"通過 {sum(results)} / {len(results)}")
+    # 截圖縮小後拼成一張，寫進記錄
+    w = 300
+    ims = [i.resize((w, i.height * w // i.width)) for _, i in shots]
+    sheet = Image.new("RGB", (w * 6 + 50, (ims[0].height + 10) * ((len(ims) + 5) // 6)), "white")
+    for k, i in enumerate(ims): sheet.paste(i, ((w + 10) * (k % 6), (i.height + 10) * (k // 6)))
+    b = io.BytesIO(); sheet.save(b, "JPEG", quality=70)
+    print("截圖順序", [n for n, _ in shots]); s = base64.b64encode(b.getvalue()).decode()
+    for i in range(0, len(s), 4000): print("IMG:" + s[i:i + 4000])
+    key = next((i for n, i in shots if n in ("今天", "剪貼簿", "更新後")), shots[-1][1]).crop((0, top - round(80 * D), W, bottom) if "W" in globals() else None); b = io.BytesIO(); key.save(b, "JPEG", quality=80); s = base64.b64encode(b.getvalue()).decode()
+    for i in range(0, len(s), 4000): print("KEY:" + s[i:i + 4000])
+    sys.exit(0 if all(results) and not crash else 1)
+
+
 # ---- 安裝與設定 ----
 APK, PART = sys.argv[1], sys.argv[3] if len(sys.argv) > 3 else ""
 FILES = f"/data/media/0/Android/data/{PKG}/files"
@@ -76,6 +100,11 @@ PREFS = {"profile_data_storage_mode": "APP_STORAGE"}
 
 def read(path):
     return adb("exec-out", "cat", path, ok=True, binary=True)
+
+
+def prefs_xml(prefs):
+    rows = "".join(f'<string name="{k}">{v}</string>\n' for k, v in prefs.items())
+    return f"<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n{rows}</map>\n"
 
 
 def put_prefs():
@@ -93,8 +122,7 @@ def install(apk, prefs):
     uid = re.search(r"userId=(\d+)|uid=(\d+)", sh(f"dumpsys package {PKG}"))
     uid = next(g for g in uid.groups() if g)
     sh(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS", ok=True)
-    rows = "".join(f'<string name="{k}">{v}</string>\n' for k, v in prefs.items())
-    open("/tmp/p.xml", "w").write(f"<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n{rows}</map>\n")
+    open("/tmp/p.xml", "w").write(prefs_xml(prefs))
     put_prefs(); adb("logcat", "-c")
 
 
@@ -201,7 +229,7 @@ def height():
 def set_theme(pkg, theme):
     """換主題，兩個儲存區都寫。"""
     u = re.search(r"(?:userId|uid)=(\d+)", sh(f"dumpsys package {pkg}"))[1]
-    open("/tmp/o.xml", "w").write(prefs.replace("t9_zhuyin_app.trime", theme)); sh(f"am force-stop {pkg}")
+    open("/tmp/o.xml", "w").write(prefs_xml({**PREFS, "selected_theme": theme})); sh(f"am force-stop {pkg}")
     for base in (f"/data/user/0/{pkg}", f"/data/user_de/0/{pkg}"):
         sh(f"mkdir -p {base}/shared_prefs"); adb("push", "/tmp/o.xml", f"{base}/shared_prefs/{pkg}_preferences.xml")
         sh(f"chown -R {u}:{u} {base}/shared_prefs; restorecon -R {base}/shared_prefs")
@@ -229,7 +257,7 @@ def restarts():
         if theme: set_theme(pkg, theme)
         sh(f"ime enable {pkg}/{cls}; ime set {pkg}/{cls}"); time.sleep(3)
         marks = []
-        for i in range(10):
+        for i in range(25 if (page, name) == ("新增聯絡人", "九鍵版") else 10):
             sh(f"input keyevent 3; am force-stop {app}"); time.sleep(1); adb("logcat", "-c")
             sh(f"kill -9 $(pidof {pkg})", ok=True); time.sleep(i % 2 * 2)
             sh(start); time.sleep(5)
@@ -247,6 +275,7 @@ def restarts():
                     # 是頁面自己叫鍵盤收起來，還是鍵盤真的沒出來
                     hid = "onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT" in "".join(l for l in adb("logcat", "-d").splitlines() if app in l)
                     mark = "頁面收起" if hid else f"沒（{top_app()}）"
+                    if not hid and pkg == PKG: diagnose("重開後沒有鍵盤")
             marks.append(mark)
         print("結果", page, name, " ".join(marks), flush=True)
         if pkg == PKG: results.append(not any(m[0] == "沒" for m in marks))
@@ -261,10 +290,6 @@ def percent():
     sh("input keyevent 3; am force-stop com.android.settings.intelligence; am start -a android.settings.APP_SEARCH_SETTINGS"); time.sleep(6); sh(FIELD); time.sleep(4); b = height()
     want = round(250 * D * .3); good = a and b and abs((a - b) - want) <= 8; results.append(bool(good))
     print("通過" if good else "失敗", "鍵盤高度 130%：增加", a and b and a - b, "像素，應為", want)
-
-
-def ok(name, good, note=""):
-    results.append(bool(good)); print("通過" if good else "失敗", name, note, flush=True)
 
 
 def same(a, b, box):
@@ -467,19 +492,4 @@ try:
 except Exception as e:
     import traceback; traceback.print_exc(); results.append(False)
 
-log = adb("logcat", "-d")
-crash = [l for l in log.splitlines() if "FATAL EXCEPTION" in l or ("AndroidRuntime" in l and PKG in l) or "Fatal signal" in l]
-print("當機記錄", len(crash)); print("\n".join(crash[:20]))
-print("\n".join(l for l in log.splitlines() if re.search(r"(?i)rime|lua|theme", l) and re.search(r" [EF] ", l))[:4000])
-print(f"通過 {sum(results)} / {len(results)}")
-# 截圖縮小後拼成一張，寫進記錄
-w = 300
-ims = [i.resize((w, i.height * w // i.width)) for _, i in shots]
-sheet = Image.new("RGB", (w * 6 + 50, (ims[0].height + 10) * ((len(ims) + 5) // 6)), "white")
-for k, i in enumerate(ims): sheet.paste(i, ((w + 10) * (k % 6), (i.height + 10) * (k // 6)))
-b = io.BytesIO(); sheet.save(b, "JPEG", quality=70)
-print("截圖順序", [n for n, _ in shots]); s = base64.b64encode(b.getvalue()).decode()
-for i in range(0, len(s), 4000): print("IMG:" + s[i:i + 4000])
-key = next((i for n, i in shots if n in ("今天", "剪貼簿", "更新後")), shots[-1][1]).crop((0, top - round(80 * D), W, bottom)); b = io.BytesIO(); key.save(b, "JPEG", quality=80); s = base64.b64encode(b.getvalue()).decode()
-for i in range(0, len(s), 4000): print("KEY:" + s[i:i + 4000])
-sys.exit(0 if all(results) and not crash else 1)
+finish()

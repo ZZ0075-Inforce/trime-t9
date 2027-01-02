@@ -117,8 +117,6 @@ object ThemeManager {
     }
 
     private fun evaluateActiveTheme(): Theme {
-        // the first start after an update must not show the theme of the version before
-        runCatching { DataManager.sync() }.onFailure { Timber.w(it) }
         val selectedThemeId = prefs.selectedTheme.getValue()
         val resolvedTheme = getThemeById(selectedThemeId)
         val newTheme = resolvedTheme.theme

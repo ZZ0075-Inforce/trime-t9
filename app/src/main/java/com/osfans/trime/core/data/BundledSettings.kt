@@ -107,11 +107,8 @@ object BundledSettings {
             val hash = sha256(file)
             when {
                 hash == current || hash in versions -> if (file.delete()) removed += path
-
                 path !in updated -> Unit
-
                 path.endsWith(DICTIONARY) -> kept += path
-
                 else -> if (moveTo(file, File(backup, path))) setAside += path
             }
         }

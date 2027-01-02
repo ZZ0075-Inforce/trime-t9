@@ -4,6 +4,7 @@
 環境變數 OLD_APK 是 t9.3，NEXT_APK 是之後的版本（設定檔改過的），都和新版用同一把測試金鑰簽。
 OLD_SETTINGS 是 t9.3 那時候交給使用者的資料夾。"""
 import os, re, time
+from xml.etree import ElementTree
 
 TREE = "/sdcard/Documents/rime-t9"
 THEME, TAIWAN, CUSTOM = "t9_zhuyin_app.trime.yaml", "t9_zhuyin.taiwan.dict.yaml", "t9_zhuyin.custom.dict.yaml"
@@ -14,16 +15,20 @@ SETTINGS = ["t9_zhuyin.schema.yaml", "t9_zhuyin_classic.schema.yaml", THEME, "t9
 OWN = ("ㄈㄟˊㄓㄞˊㄎㄨㄞˋㄌㄜˋㄕㄨㄟˇ", "肥宅快樂水")
 
 
-def click(g, *names, tries=8):
-    """點畫面上的按鈕，名稱擇一。"""
+def click(g, *names, tries=6):
+    """點畫面上的按鈕，名稱擇一；同名的先選真的可以按的。"""
     for _ in range(tries):
-        x = g["windows"]()
-        for n in names:
-            m = re.search(r'(?i)(?:text|content-desc)="%s"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]' % n, x)
-            if m:
-                a, b, c, d = map(int, m.groups()); g["sh"](f"input tap {(a + c) // 2} {(b + d) // 2}"); time.sleep(2); print("點", n); return True
+        x = g["windows"](); nodes = []
+        try: nodes = list(ElementTree.fromstring(x[x.index("<?xml"):].strip()).iter("node"))
+        except (ValueError, ElementTree.ParseError): pass
+        for name in names:
+            found = [n for n in nodes if re.fullmatch(name, n.get("text") or n.get("content-desc") or "", re.I)]
+            found.sort(key=lambda n: ("Button" not in n.get("class", ""), n.get("clickable") != "true"))
+            if found:
+                a, b, c, d = map(int, re.findall(r"\d+", found[0].get("bounds"))); g["sh"](f"input tap {(a + c) // 2} {(b + d) // 2}"); time.sleep(2)
+                print("點", name, found[0].get("class"), (a, b, c, d)); return True
         time.sleep(1.5)
-    print("找不到", names, re.findall(r'text="([^"]+)"', x)[:60]); g["shot"]("找不到" + names[0]); return False
+    print("找不到", names, [n.get("text") for n in nodes if n.get("text")][:60]); g["shot"]("找不到" + names[0]); return False
 
 
 def before_update(g):
@@ -37,9 +42,12 @@ def before_update(g):
     sh(f"mkdir -p {TREE}"); adb("push", f"{old}/.", TREE)
     g["install"](os.environ["OLD_APK"], {"selected_theme": "t9_zhuyin_app.trime"})
     sh(g["MAIN"]); time.sleep(8); g["shot"]("設定精靈")
-    click(g, "Select.*folder", "Select.*path", "Select.*director.*", "選擇.*資料夾", "Select.*"); time.sleep(2); g["shot"]("選資料夾")
-    if not click(g, "Documents", tries=3): click(g, "Show roots"); click(g, "Android SDK.*", "sdk.*"); click(g, "Documents")
-    click(g, "rime-t9"); click(g, "USE THIS FOLDER"); click(g, "ALLOW"); time.sleep(6); g["shot"]("選好了")
+    steps = click(g, "Select external data directory.*")
+    time.sleep(2); g["shot"]("選資料夾")
+    if steps and not click(g, "Documents", tries=3): click(g, "Show roots"); click(g, "Android SDK.*", "sdk.*", "Internal storage"); steps = click(g, "Documents")
+    steps = steps and click(g, "rime-t9") and click(g, "Use this folder") and click(g, "Allow")
+    time.sleep(8); g["shot"]("選好了")
+    if not steps: g["ok"]("選好資料夾", False); g["finish"]()
     sh(f"am force-stop {g['PKG']}"); g["select"](); sh(g["MAIN"]); time.sleep(5); g["shot"]("t9.3 的 App"); print(sh(f"ls {g['RIME']} {g['RIME']}/lua"))
 
 
