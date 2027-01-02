@@ -6,6 +6,7 @@
 package com.osfans.trime.ime.bar.ui
 
 import android.content.Context
+import android.view.ViewGroup
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import com.osfans.trime.core.CandidateProto
@@ -56,7 +57,7 @@ class PredictionUi(
             item.update(CandidateProto(word, "", ""), false)
             item.root.minimumWidth = ctx.dp(40)
             item.root.setOnClickListener { onPick?.invoke(index) }
-            row.addView(item.root, LinearLayout.LayoutParams(wrapContent, matchParent))
+            row.addView(item.root, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT))
         }
     }
 

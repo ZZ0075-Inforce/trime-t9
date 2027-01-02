@@ -118,6 +118,7 @@ class InputBarDelegate(override val di: DI) :
         val newState =
             when {
                 isClipboardFresh -> AlwaysUi.State.Clipboard
+
                 isInlineSuggestionPresent -> AlwaysUi.State.InlineSuggestion
 
                 // the guesses give way to what was copied and to the password suggestions

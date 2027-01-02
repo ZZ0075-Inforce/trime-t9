@@ -28,7 +28,6 @@ import org.kodein.di.DI
 import org.kodein.di.DIAware
 import org.kodein.di.instance
 import splitties.dimensions.dp
-import splitties.views.dsl.core.wrapContent
 
 /** Searches the clipboard: what is typed on the keyboard goes to a field above it for the time being. */
 class ClipboardSearchDelegate(override val di: DI) :
@@ -77,7 +76,7 @@ class ClipboardSearchDelegate(override val di: DI) :
         ) = ClipboardAdapter.ViewHolder(
             ClipboardBeanUi(context, scope).apply {
                 hideButtons(height = context.dp(56), lines = 2)
-                root.layoutParams = RecyclerView.LayoutParams(context.dp(168), wrapContent)
+                root.layoutParams = RecyclerView.LayoutParams(context.dp(168), ViewGroup.LayoutParams.WRAP_CONTENT)
             },
         )
 
