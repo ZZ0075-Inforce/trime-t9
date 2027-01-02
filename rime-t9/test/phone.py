@@ -313,11 +313,28 @@ def readings():
     ok("沒打字時左排是標點", same(idle, shot("左排回標點"), left)); reading(0); check("左排的標點", text(), "？"); wipe()
 
 
+def diagnose(why):
+    """卡住時看是誰在忙、鍵盤的主執行緒停在哪裡。"""
+    print("卡住：", why); pid = sh(f"pidof {PKG}", ok=True).strip(); shot("卡住")
+    print(sh("top -b -n 1 -m 12 | head -20", ok=True))
+    if pid:
+        sh(f"kill -3 {pid}", ok=True); time.sleep(3)
+        trace = sh("cat $(ls -t /data/anr/* | head -1)", ok=True)
+        for name in ('"main"', '"Rime', '"DefaultDispatcher', '"Thread'):
+            for block in [b for b in trace.split("\n\n") if b.startswith(name)][:4]: print(block[:2500], "\n")
+    print("\n".join(l[:300] for l in adb("logcat", "-d").splitlines() if f" {pid} " in l and not re.search(r"loading|saving|creating|building", l))[-7000:])
+
+
 def name_field():
     """新增聯絡人的名字欄：一般的文字欄。設定搜尋那一欄自己說不要建議，所以那裡不預測。"""
     sh("am force-stop com.android.contacts; am start -a android.intent.action.INSERT -t vnd.android.cursor.dir/contact"); time.sleep(6)
-    sh("uiautomator dump /sdcard/u.xml", ok=True)
-    m = re.search(r'text="First name"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]', sh("cat /sdcard/u.xml"))
+    for i in range(12):
+        sh("uiautomator dump /sdcard/u.xml", ok=True)
+        m = re.search(r'text="First name"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]', sh("cat /sdcard/u.xml"))
+        if m: break
+        if i == 2: diagnose("聯絡人頁沒有出來")
+        time.sleep(3)
+    if i: print("聯絡人頁等了", i, "次")
     x1, y1, x2, y2 = map(int, m.groups()); at = ((x1 + x2) // 2, (y1 + y2) // 2, x1 + 30)
     if not shown(): tap_at(*at[:2]); time.sleep(3)
     return at
