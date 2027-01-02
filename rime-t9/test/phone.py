@@ -375,7 +375,8 @@ def name_field():
         time.sleep(3)
     if i: print("聯絡人頁等了", i, "次")
     x1, y1, x2, y2 = map(int, m.groups()); at = ((x1 + x2) // 2, (y1 + y2) // 2, x1 + 30)
-    if not shown(): tap_at(*at[:2]); time.sleep(3)
+    # 像人一樣點一下欄位：聯絡人頁有時叫出了鍵盤，自己的欄位卻沒有焦點，鍵盤送的字收得到，實體鍵的退格收不到
+    tap_at(*at[:2]); time.sleep(3)
     return at
 
 
