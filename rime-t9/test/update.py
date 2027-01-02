@@ -71,7 +71,7 @@ def renew(g, apk, name):
     print(g["adb"]("install", "-r", apk)); t = time.time()
     g["sh"]("input keyevent 3"); g["name_field"](); print("部署", g["deployed"]()); time.sleep(5)
     print("安裝完到能用", round(time.time() - t), "秒"); print(g["sh"](f"dumpsys package {g['PKG']} | grep -m2 version"))
-    print("輸入法", g["sh"]("settings get secure default_input_method").strip()); g["wipe"]()
+    print("輸入法", g["sh"]("settings get secure default_input_method").strip()); g["focus"](name); g["wipe"]()
     return g["shot"](name)
 
 

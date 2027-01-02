@@ -157,15 +157,7 @@ open class GestureFrame(context: Context) : FrameLayout(context) {
                         }
                     }
 
-                    if (slideActivated) {
-                        val stepSize = if (isSlideDelete) deleteStepSize else slideStepSize.toFloat()
-                        val step = getNStep(lastX, x, stepSize)
-                        if (step != 0) {
-                            onSlide?.invoke(step, x, y)
-                            // a step lost to rounding would be a character too few on the way back
-                            if (isSlideDelete) lastX += step * stepSize else lastX = x
-                        }
-                    }
+                    if (slideActivated) slideTo(x, y)
                 }
 
                 if (!isLongPressed) {
@@ -196,6 +188,8 @@ open class GestureFrame(context: Context) : FrameLayout(context) {
                 }
 
                 if (slideActivated) {
+                    // the system smooths the moves, only the lift says where the finger really ended
+                    if (isSlideDelete) slideTo(x, y)
                     onSlide?.invoke(0, x, y)
                     onCancel?.invoke()
                     return true
@@ -284,6 +278,15 @@ open class GestureFrame(context: Context) : FrameLayout(context) {
                 performLongClick()
             }
         }
+    }
+
+    private fun slideTo(x: Float, y: Float) {
+        val stepSize = if (isSlideDelete) deleteStepSize else slideStepSize.toFloat()
+        val step = getNStep(lastX, x, stepSize)
+        if (step == 0) return
+        onSlide?.invoke(step, x, y)
+        // a step lost to rounding would be a character too few on the way back
+        if (isSlideDelete) lastX += step * stepSize else lastX = x
     }
 
     private fun slideAfterHold(x: Float, y: Float) {

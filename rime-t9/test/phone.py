@@ -212,6 +212,10 @@ def wipe():
     tap("clear"); sh("input keyevent KEYCODE_MOVE_END"); sh("for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do input keyevent 67; done"); time.sleep(.5)
 
 
+def focus(why):
+    print("焦點", why, sh("dumpsys window | grep -E 'mCurrentFocus|mFocusedApp|mInTouchMode'; dumpsys input_method | grep -E 'mCurFocusedWindow=|mServedView|mServedInputConnection|mInputShown|mCurClient='", ok=True).split("\n"))
+
+
 # ---- 實際操作 ----
 def dump(tag, since=None):
     log = adb("logcat", "-d", "-v", "time")
