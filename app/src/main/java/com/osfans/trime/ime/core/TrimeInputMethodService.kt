@@ -222,6 +222,7 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
                 ThemeManager.init(resources.configuration)
                 ThemeManager.addOnChangedListener(onThemeChangeListener)
                 ColorManager.addOnChangedListener(onColorChangeListener)
+                createDeferredInputView()
             }
         }
         InputFeedbackManager.init(this)
@@ -534,11 +535,26 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
 
     fun superEvaluateInputViewShown() = super.onEvaluateInputViewShown()
 
+    /** The system asked for the keyboard before the engine was ready, as after an update of the app. */
+    private var inputViewDeferred = false
+
+    private var inputViewStarted = false
+
+    private fun createDeferredInputView() {
+        if (!inputViewDeferred) return
+        val scope = themeScope ?: return
+        inputViewDeferred = false
+        Timber.d("Create the deferred input view, started=$inputViewStarted")
+        replaceInputViews(scope)
+        if (inputViewStarted) onStartInputView(currentInputEditorInfo, false)
+    }
+
     override fun onCreateInputView(): View? {
         Timber.d("onCreateInputView")
         val scope = themeScope
         if (scope == null) {
             Timber.w("ThemeScope is not ready yet; deferring input view creation")
+            inputViewDeferred = true
             return null
         }
         replaceInputViews(scope)
@@ -601,6 +617,7 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         restarting: Boolean,
     ) {
         Timber.d("onStartInputView: restarting=$restarting")
+        inputViewStarted = true
         InputFeedbackManager.startInput()
         postRimeJob {
             updateRimeOption(this)
@@ -627,6 +644,7 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
 
     override fun onFinishInputView(finishingInput: Boolean) {
         Timber.d("onFinishInputView: finishingInput=$finishingInput")
+        inputViewStarted = false
         decorLocationUpdated = false
         inputView?.dismissCandidateActionMenu()
         candidatesView?.dismissCandidateActionMenu()
