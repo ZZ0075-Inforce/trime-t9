@@ -1,0 +1,11 @@
+{
+    "uniqueId": "lotem/rime-octagram-data",
+    "artifactVersion": "hant",
+    "description": "Language model for Rime",
+    "name": "lotem/rime-octagram-data",
+    "website": "https://github.com/lotem/rime-octagram-data",
+    "tag": "data",
+    "licenses": [
+        "LGPL-3.0-only"
+    ]
+}

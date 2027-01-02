@@ -1,0 +1,11 @@
+{
+    "uniqueId": "rime/rime-essay",
+    "artifactVersion": "2026",
+    "description": "Essay, a preset vocabulary for Rime",
+    "name": "rime/rime-essay",
+    "website": "https://github.com/rime/rime-essay",
+    "tag": "data",
+    "licenses": [
+        "LGPL-3.0-only"
+    ]
+}

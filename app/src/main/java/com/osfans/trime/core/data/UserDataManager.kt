@@ -44,8 +44,7 @@ object UserDataManager {
     private const val SCHEMA_LIST_CUSTOM_PATCH = """
       patch:
         schema_list:
-          - schema: luna_pinyin
-          - schema: luna_pinyin_simp
+          - schema: t9_zhuyin
     """
 
     private val lock = Mutex()
@@ -164,6 +163,15 @@ object UserDataManager {
             return@withLock false
         }
 
+        mirror()
+        // the folder may still hold the settings that now come with the app
+        if (DataManager.removeUntouchedCopies()) mirror()
+
+        Timber.d("Synced")
+        true
+    }
+
+    private suspend fun mirror() {
         withContext(Dispatchers.IO) {
             val manifestFile = File(dataDir, SYNC_MANIFEST_NAME)
             val oldManifest = manifestFile
@@ -224,9 +232,6 @@ object UserDataManager {
                 it.write(serializeSyncManifest(newManifest))
             }
         }
-
-        Timber.d("Synced")
-        true
     }
 
     private suspend fun syncEntry(
@@ -244,7 +249,12 @@ object UserDataManager {
         val remoteIsDir = remote?.isDir == true
 
         // --- Deletion handling ---
-        if (inManifest != null && local == null && remote != null) {
+        // A setting that made way for the bundled one, but was edited outside since: bring it in.
+        val isEditedSetting = path in BundledSettings.handedOut &&
+            inManifest != null &&
+            remote != null &&
+            (remote.length != inManifest.length || abs(remote.lastModified - inManifest.remoteMtime) > MTIME_TOLERANCE)
+        if (inManifest != null && local == null && remote != null && !isEditedSetting) {
             Timber.d("Deleting external (local deletion detected): $path")
             StorageAccess.delete(remote.uri)
             if (remoteIsDir) removed += path

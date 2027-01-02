@@ -25,8 +25,9 @@ android {
         applicationId = "com.osfans.trime.t9"
         minSdk = 21
         targetSdk = 37
-        versionCode = 20261101
-        versionName = "3.3.13"
+        // 3.3.13-t9.4 is 20261101 + 4, so every release counts as newer than the one before
+        versionCode = 20261101 + (Regex("""-t9\.(\d+)""").find(buildVersionName)?.groupValues?.get(1)?.toInt() ?: 0)
+        versionName = buildVersionName
 
         multiDexEnabled = true
         buildConfigField("String", "BUILDER", "\"${project.builder}\"")

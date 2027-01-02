@@ -62,27 +62,15 @@ def check(name, got, want):
 
 
 # ---- 安裝與設定 ----
-print(adb("install", "-r", sys.argv[1]))
-adb("root"); time.sleep(3); adb("wait-for-device")
-sh(f"am start -n {PKG}/com.osfans.trime.ui.main.MainActivity"); time.sleep(6)
-sh(f"am force-stop {PKG}")
-uid = re.search(r"userId=(\d+)|uid=(\d+)", sh(f"dumpsys package {PKG}"))
-uid = next(g for g in uid.groups() if g)
-ext = f"/data/media/0/Android/data/{PKG}/files/rime"
-sh(f"mkdir -p {ext}/lua")
-for f in ("t9_zhuyin.schema.yaml", "t9_zhuyin_classic.schema.yaml", "t9_zhuyin_app.trime.yaml", "t9_zhuyin_predict.txt", "lua/t9_zhuyin_data.lua", "lua/t9_zhuyin_keys.lua", "lua/t9_zhuyin_predict.lua", "lua/t9_zhuyin_preedit.lua"):
-    adb("push", f"rime-t9/{f}", f"{ext}/{f}")
-adb("push", "rime-t9/test/t9_zhuyin.dict.yaml", f"{ext}/t9_zhuyin.dict.yaml")
-open("/tmp/default.custom.yaml", "w").write("patch:\n  schema_list:\n    - schema: t9_zhuyin\n")
-adb("push", "/tmp/default.custom.yaml", f"{ext}/default.custom.yaml")
-sh(f"chown -R {uid}:1078 {ext}; chmod -R 2770 {ext}")
-prefs = f"""<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
-<map>
-<string name="profile_data_storage_mode">APP_STORAGE</string>
-<string name="selected_theme">t9_zhuyin_app.trime</string>
-</map>
-"""
-open("/tmp/p.xml", "w").write(prefs)
+APK, PART = sys.argv[1], sys.argv[3] if len(sys.argv) > 3 else ""
+FILES = f"/data/media/0/Android/data/{PKG}/files"
+RIME = f"{FILES}/rime"
+MAIN = f"am start -n {PKG}/com.osfans.trime.ui.main.MainActivity"
+PREFS = {"profile_data_storage_mode": "APP_STORAGE"}
+
+
+def read(path):
+    return adb("exec-out", "cat", path, ok=True, binary=True)
 
 
 def put_prefs():
@@ -92,15 +80,41 @@ def put_prefs():
         sh(f"chown -R {uid}:{uid} {base}/shared_prefs; restorecon -R {base}/shared_prefs")
 
 
-put_prefs()
-adb("logcat", "-c")
-sh(f"am start -n {PKG}/com.osfans.trime.ui.main.MainActivity"); time.sleep(25)
-shot("app")
-sh(f"am force-stop {PKG}"); time.sleep(2)
-print(sh(f"grep theme /data/user/0/{PKG}/shared_prefs/{PKG}_preferences.xml"))
-sh(f"am start -n {PKG}/com.osfans.trime.ui.main.MainActivity"); time.sleep(8)
-print(sh(f"ime enable {IME}"), sh(f"ime set {IME}"))
-sh("settings put secure show_ime_with_hard_keyboard 1")
+def install(apk, prefs):
+    """第一次安裝，寫好 App 設定。"""
+    global uid
+    print(adb("install", "-r", apk))
+    adb("root"); time.sleep(3); adb("wait-for-device")
+    uid = re.search(r"userId=(\d+)|uid=(\d+)", sh(f"dumpsys package {PKG}"))
+    uid = next(g for g in uid.groups() if g)
+    sh(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS", ok=True)
+    rows = "".join(f'<string name="{k}">{v}</string>\n' for k, v in prefs.items())
+    open("/tmp/p.xml", "w").write(f"<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n{rows}</map>\n")
+    put_prefs(); adb("logcat", "-c")
+
+
+def deployed(seconds=90):
+    """等引擎把詞庫編好。"""
+    last = None
+    for _ in range(seconds // 3):
+        size = sh(f"stat -c %s {RIME}/build/t9_zhuyin.table.bin", ok=True).strip()
+        if size.isdigit() and size == last: return True
+        last = size; time.sleep(3)
+    return False
+
+
+def select():
+    print(sh(f"ime enable {IME}"), sh(f"ime set {IME}"))
+    sh("settings put secure show_ime_with_hard_keyboard 1")
+
+
+if PART == "update":
+    from update import before_update
+    before_update(globals())
+else:
+    # 新手機：只裝 APK，不放任何設定檔，也不選主題
+    install(APK, PREFS); sh(MAIN)
+    print("部署", deployed()); shot("app"); select()
 for start in ("am start -a android.settings.APP_SEARCH_SETTINGS",):
     print(sh(start, ok=True)); time.sleep(8)
     im = shot("idle")
@@ -256,6 +270,19 @@ def tap_at(px, py):
     sh(f"input tap {round(px)} {round(py)}"); time.sleep(.6)
 
 
+def windows():
+    sh("uiautomator dump --windows /sdcard/w.xml", ok=True)
+    return sh("cat /sdcard/w.xml", ok=True)
+
+
+def pick(word, n):
+    """點候選列裡的某個詞；讀不到文字時照位置點第 n 個（前面都是三個字的詞）。"""
+    m = re.search(r'text="%s"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]' % word, windows())
+    print("候選", word, m and m.groups())
+    if m: x1, y1, x2, y2 = map(int, m.groups()); tap_at((x1 + x2) / 2, (y1 + y2) / 2)
+    else: tap_at((4 + 82 * (n - 1) + 30) * D, bar)
+
+
 def reading(n):
     """左排的第 n 格（從 0 算），一次看得到 5 格。"""
     tap_at(W * .085, top + H * .8 * (n + .5) / 5)
@@ -279,9 +306,9 @@ def readings():
     left = (0, top, round(W * .17), top + round(H * .8))
     idle = shot("左排沒打字"); zhuyin("ㄐㄧㄣˉㄊㄧㄢˉㄅㄠˉ"); time.sleep(.5); a = shot("左排讀音")
     ok("打字時左排改列讀音", not same(idle, a, left))
-    tap_at((4 + 82 + 30) * D, bar); b = shot("選了今天"); ok("選了前面的詞，左排換成下一個音", not same(a, b, left))
+    pick("今天", 2); b = shot("選了今天"); ok("選了前面的詞，左排換成下一個音", not same(a, b, left))
     reading(2); c = shot("限定ㄅㄠ"); tap("space"); time.sleep(.5); check("左排點ㄅㄠ", text(), "今天包"); wipe()
-    zhuyin("ㄐㄧㄣˉㄊㄧㄢˉㄅㄠˉ"); time.sleep(.5); tap_at((4 + 82 + 30) * D, bar); reading(2); reading(1)
+    zhuyin("ㄐㄧㄣˉㄊㄧㄢˉㄅㄠˉ"); time.sleep(.5); pick("今天", 2); reading(2); reading(1)
     shot("改成ㄉㄡ"); tap("space"); time.sleep(.5); check("左排改點ㄉㄡ", text(), "今天都"); wipe()
     ok("沒打字時左排是標點", same(idle, shot("左排回標點"), left)); reading(0); check("左排的標點", text(), "？"); wipe()
 
@@ -332,7 +359,7 @@ def slide_delete():
 def switch_punct():
     """⋯ 裡按一下全形／半形標點，再回鍵盤。"""
     tap_at(W - 22 * D, bar); time.sleep(1); shot("選單的標點開關")
-    sh("uiautomator dump --windows /sdcard/w.xml", ok=True); x = sh("cat /sdcard/w.xml", ok=True)
+    x = windows()
     m = re.search(r'text="([^"]*標點[^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]', x)
     print("標點開關", m and m.groups())
     if m: x1, y1, x2, y2 = map(int, m.groups()[1:]); tap_at((x1 + x2) / 2, (y1 + y2) / 2 - 10 * D)
@@ -341,9 +368,7 @@ def switch_punct():
 
 
 def half_punct():
-    """前面的測試打過「今天都」「今天包」，所以「今天」在候選列排第三。
-
-    半形標點：鍵面和打出來的字一起換，左排照樣列讀音，重開後記得。"""
+    """半形標點：鍵面和打出來的字一起換，左排照樣列讀音，重開後記得。"""
     left = (0, top, round(W * .17), top + round(H * .8)); col = lambda r: xy(8.5, r)
     wipe(); full = shot("全形標點"); switch_punct(); half = shot("半形標點")
     ok("左排鍵面換成半形", not same(full, half, left)); y = KEY["，"][1]; row = lambda k: (KEY[k][0] - round(12 * D), y - round(20 * D), KEY[k][0] + round(12 * D), y + round(20 * D))
@@ -351,7 +376,7 @@ def half_punct():
     for at in (col(0), col(1), col(2), col(3), KEY["，"], KEY["。"]): tap_at(*at)
     check("打出來是半形", text(), "?!...:,."); wipe()
     zhuyin("ㄋㄧˇㄏㄠˇ"); tap("，"); time.sleep(.5); check("打到一半按半形逗號", text(), "你好,"); wipe()
-    zhuyin("ㄐㄧㄣˉㄊㄧㄢˉㄅㄠˉ"); time.sleep(.5); shot("半形時的讀音"); tap_at((4 + 82 * 2 + 30) * D, bar); reading(2); tap("space"); time.sleep(.5); check("半形時左排照樣選讀音", text(), "今天包"); wipe()
+    zhuyin("ㄐㄧㄣˉㄊㄧㄢˉㄅㄠˉ"); time.sleep(.5); shot("半形時的讀音"); pick("今天", 3); reading(2); tap("space"); time.sleep(.5); check("半形時左排照樣選讀音", text(), "今天包"); wipe()
     tap("ㄖ"); time.sleep(.5); shot("半形時讀音下面的標點"); reading(3); time.sleep(.4); got = text(); ok("讀音下面的問號也是半形", got and re.fullmatch(r"[^?]\?", got), repr(got)); wipe()
     x, y = KEY["："]; sh(f"input motionevent DOWN {x} {y}; sleep 0.7"); shot("半形時長按冒號"); sh(f"input motionevent UP {x} {y}"); time.sleep(.5)
     got = text(); ok("長按冒號跳出的也是半形", got in ("、", ";", "&quot;&quot;", "~"), repr(got)); wipe()
@@ -413,10 +438,15 @@ def typing():
 
 
 # 分兩半，可以在兩台虛擬手機上同時跑
-PARTS = {"typing": (typing,), "pages": (clipboard, restarts, percent)}
+def update():
+    from update import after_update
+    after_update(globals())
+
+
+PARTS = {"typing": (typing,), "pages": (clipboard, restarts, percent), "update": (update,)}
 
 try:
-    for part in PARTS.get(sys.argv[3] if len(sys.argv) > 3 else "", sum(PARTS.values(), ())): part()
+    for part in PARTS[PART]: part()
 except Exception as e:
     import traceback; traceback.print_exc(); results.append(False)
 
@@ -433,6 +463,6 @@ for k, i in enumerate(ims): sheet.paste(i, ((w + 10) * (k % 6), (i.height + 10) 
 b = io.BytesIO(); sheet.save(b, "JPEG", quality=70)
 print("截圖順序", [n for n, _ in shots]); s = base64.b64encode(b.getvalue()).decode()
 for i in range(0, len(s), 4000): print("IMG:" + s[i:i + 4000])
-key = next((i for n, i in shots if n in ("今天", "剪貼簿")), shots[-1][1]).crop((0, top - round(80 * D), W, bottom)); b = io.BytesIO(); key.save(b, "JPEG", quality=80); s = base64.b64encode(b.getvalue()).decode()
+key = next((i for n, i in shots if n in ("今天", "剪貼簿", "更新後")), shots[-1][1]).crop((0, top - round(80 * D), W, bottom)); b = io.BytesIO(); key.save(b, "JPEG", quality=80); s = base64.b64encode(b.getvalue()).decode()
 for i in range(0, len(s), 4000): print("KEY:" + s[i:i + 4000])
 sys.exit(0 if all(results) and not crash else 1)

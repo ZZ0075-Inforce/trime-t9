@@ -14,11 +14,16 @@
 - App 和方案的 Lua 之間用引擎的屬性傳話：`t9_readings`（讀音清單）、`t9_pick`（點了哪個讀音）、`t9_predict`（`after:游標前的字` 或 `off`）。
 - 設定「虛擬鍵盤」多一個「鍵盤高度」。
 - App 識別碼改成 `com.osfans.trime.t9`，可以和官方版同時安裝。
-- `rime-t9/` 是搭配的九鍵注音方案、Lua 和主題（詞庫不在裡面）。
+- `rime-t9/` 是搭配的九鍵注音方案、Lua、主題和詞庫，編譯時包進 APK（`app/src/main/assets/shared/` 裡的連結），安裝後第一次啟動自動換上並部署。
+- 使用者資料夾裡沒改過的舊設定檔會自動移除，讓 APK 裡的新版生效；改過的設定檔先備份到 `t9_backup/版本號碼/`，改過的詞庫原樣留著，並用通知說明。自己的 `t9_zhuyin.custom.dict.yaml`、`*.custom.yaml` 和學過的詞不會動。見 `BundledSettings.kt`。
 
 ## 編譯
 
-推到 `main` 就會在 GitHub Actions 編譯，產出 arm64 的 APK；有設定簽章金鑰時會一併簽署。
+推到 `main` 就會在 GitHub Actions 編譯，產出 arm64 的 APK；有設定簽章金鑰時會一併簽署。編譯和測試都通過後，手動執行「Release」，把那一次的 APK 放到 Releases；說明寫在 `rime-t9/releases/版本號碼.md`。
+
+## 詞庫與語法模型
+
+來源和授權寫在 [rime-t9/授權說明.txt](rime-t9/授權說明.txt)。語法模型是子模組 `app/data/rime/octagram-data`，原檔未修改。
 
 ## 預測資料
 

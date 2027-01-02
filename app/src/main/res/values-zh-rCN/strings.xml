@@ -262,4 +262,7 @@
     <string name="word_segment">分词</string>
     <string name="star_success">收藏成功</string>
     <string name="ignore_system_gesture_insets">忽略系统手势边衬区</string>
+    <string name="edited_settings">你改过的配置文件</string>
+    <string name="edited_settings_set_aside">新版替换了 %1$s，你原来的文件收在 %2$s 文件夹。</string>
+    <string name="edited_dictionaries_kept">你改过的词库照旧使用，所以不会套用新版：%1$s</string>
 </resources>

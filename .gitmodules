@@ -35,3 +35,7 @@
 [submodule "essay"]
 	path = app/data/rime/essay
 	url = https://github.com/rime/rime-essay
+[submodule "octagram-data"]
+	path = app/data/rime/octagram-data
+	url = https://github.com/lotem/rime-octagram-data
+	branch = hant

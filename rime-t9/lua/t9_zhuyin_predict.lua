@@ -18,7 +18,9 @@ local function path(name) return rime_api.get_user_data_dir() .. "/" .. name end
 local data -- 整個檔案放在一個字串裡，要查時才找，不用先拆開
 local function common(word)
   if not data then
+    -- 跟著 App 來的那一份在共用資料夾；自己放一份在 rime-t9 就用自己的
     local file = io.open(path("t9_zhuyin_predict.txt"), "rb")
+      or io.open(rime_api.get_shared_data_dir() .. "/t9_zhuyin_predict.txt", "rb")
     data = file and file:read("a"):gsub("\r\n", "\n") or ""
     if file then file:close() end
   end

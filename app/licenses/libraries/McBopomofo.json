@@ -1,0 +1,11 @@
+{
+    "uniqueId": "openvanilla/McBopomofo",
+    "artifactVersion": "2026",
+    "description": "McBopomofo dictionary data",
+    "name": "openvanilla/McBopomofo",
+    "website": "https://github.com/openvanilla/McBopomofo",
+    "tag": "data",
+    "licenses": [
+        "MIT"
+    ]
+}

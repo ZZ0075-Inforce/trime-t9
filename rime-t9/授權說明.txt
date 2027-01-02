@@ -1,0 +1,44 @@
+九鍵注音設定包：資料來源與授權
+
+t9_zhuyin.base.dict.yaml
+  小麥注音 McBopomofo，MIT License，Copyright (c) 2011-2026 Mengjuei Hsieh et al.
+    https://github.com/openvanilla/McBopomofo
+  新酷音詞庫 libchewing-data，LGPL-2.1-or-later，Copyright (c) 2025 libchewing Core Team
+    https://github.com/chewing/libchewing-data
+  詞頻另外參考八股文 rime-essay，LGPL-3.0
+    https://github.com/rime/rime-essay
+t9_zhuyin.phrases.dict.yaml
+  取自八股文 rime-essay，LGPL-3.0
+zh-hant-t-essay-bgw.gram
+  語法模型 rime-octagram-data（hant 分支），LGPL-3.0，原檔未修改
+    https://github.com/lotem/rime-octagram-data
+t9_zhuyin_predict.txt
+  由上面的語法模型整理：挑出常見的詞搭配，改成台灣字形並過濾，LGPL-3.0
+其餘檔案（方案、主題、Lua、台灣用語、自訂詞庫）是為這個設定包新寫的。
+
+其中新寫的檔案和 App 一樣是 GPL-3.0-or-later。
+
+這些檔案也包在同文輸入法九鍵版的 APK 裡。再散布時請保留這份說明；
+LGPL-3.0 全文是 t9_LGPL-3.0.txt，GPL-3.0 全文是 t9_GPL-3.0.txt，和這份說明放在一起。
+可以編輯的原始檔：https://github.com/ZZ0075-Inforce/trime-t9/tree/main/rime-t9
+MIT License
+
+Copyright (c) 2011-2026 Mengjuei Hsieh et al.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# 正式版：把「T9 build」編好、測過、簽好的 APK 放到 Releases，標籤就是版本號碼。這裡用不到金鑰。
+name: Release
+on:
+  workflow_dispatch:
+    inputs:
+      run_id: {description: 'T9 build 的執行編號', required: true}
+permissions:
+  contents: write
+  actions: read
+jobs:
+  release:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: ${{ inputs.run_id }}
+      # 正式版憑證的 SHA-256，換了就不能蓋過去安裝
+      CERT: 3330aa997b6af5e1ac54a59d0a91a9b53938410bada853589d6333a586af2af2
+    steps:
+      - uses: actions/checkout@v7
+        with: {fetch-depth: 0}
+      - name: Same source as the tested build
+        run: |
+          test "$(gh run view "$RUN_ID" --json conclusion --jq .conclusion)" = success
+          test "$(gh run view "$RUN_ID" --json workflowName --jq .workflowName)" = "T9 build"
+          B=$(gh run view "$RUN_ID" --json headSha --jq .headSha)
+          git diff --exit-code "$B" HEAD -- app build-logic gradle rime-t9 build.gradle.kts settings.gradle.kts
+          echo "BUILT=$B" >> "$GITHUB_ENV"
+      - name: Check the APK
+        run: |
+          gh run download "$RUN_ID" -n trime-t9-arm64 -D in
+          S=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$S/apksigner" verify --print-certs in/*.apk | grep -v "^WARNING" | tee certs.txt
+          grep -q "certificate SHA-256 digest: $CERT" certs.txt
+          "$S/aapt2" dump badging in/*.apk | grep "^package" | tee badging.txt
+          TAG=$(sed -n "s/.*versionName='\([^']*\)'.*/\1/p" badging.txt)
+          [[ "$TAG" =~ ^[0-9.]+-t9\.[0-9]+$ ]]
+          OUT="trime-t9-$TAG-arm64.apk"; mv in/*.apk "$OUT"
+          echo "TAG=$TAG" >> "$GITHUB_ENV"; echo "OUT=$OUT" >> "$GITHUB_ENV"
+      - name: Publish
+        run: |
+          { cat "rime-t9/releases/$TAG.md"; printf '\nSHA-256：`%s`\n' "$(sha256sum "$OUT" | cut -d' ' -f1)"; } > notes.md
+          gh release create "$TAG" "$OUT" --latest --target "$BUILT" --title "九鍵版 $TAG" --notes-file notes.md
+      - name: Download it again without signing in
+        env: {GH_TOKEN: ''}
+        run: |
+          U="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$OUT"
+          for i in 1 2 3 4 5; do curl -fsSL -D head.txt -o again.apk "$U" && break; sleep 5; done
+          cmp again.apk "$OUT" && echo "DOWNLOAD OK $U $(stat -c %s again.apk) bytes"
+          curl -fsSL -o /dev/null -w '%{url_effective}\n' "https://github.com/$GITHUB_REPOSITORY/releases/latest"

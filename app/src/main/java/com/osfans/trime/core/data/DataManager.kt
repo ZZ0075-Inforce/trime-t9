@@ -7,12 +7,15 @@ package com.osfans.trime.core.data
 
 import android.content.res.AssetManager
 import android.os.Build
+import com.osfans.trime.BuildConfig
 import com.osfans.trime.TrimeApplication
+import com.osfans.trime.util.DeployNotification
 import com.osfans.trime.util.FileUtils
 import com.osfans.trime.util.appContext
 import kotlinx.serialization.json.Json
 import timber.log.Timber
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 
@@ -67,6 +70,12 @@ object DataManager {
         return defaultPath.absolutePath
     }
 
+    private val userFolderChanged = AtomicBoolean()
+
+    /** Whether files have left the user folder since this was last asked, whoever called [sync]. */
+    fun takeUserFolderChange(): Boolean = userFolderChanged.getAndSet(false)
+
+    /** Brings the bundled files up to date and makes way for them in the user folder. */
     fun sync() = lock.withLock {
         val destChecksumsFile = File(dataDir, DATA_CHECKSUMS_NAME)
         val oldChecksums =
@@ -76,7 +85,8 @@ object DataManager {
 
         val newChecksums = appContext.assets.dataChecksums()
 
-        DataDiff.diff(oldChecksums, newChecksums).sortedByDescending { it.ordinal }.forEach {
+        val diff = DataDiff.diff(oldChecksums, newChecksums)
+        diff.sortedByDescending { it.ordinal }.forEach {
             Timber.d("Diff: $it")
             when (it) {
                 is DataDiff.CreateFile,
@@ -89,11 +99,36 @@ object DataManager {
             }
         }
 
+        val updated = diff.filter { it is DataDiff.CreateFile || it is DataDiff.UpdateFile }.map { it.path }
+        val result = makeWay(newChecksums, updated.toSet())
+        if (result.setAside.isNotEmpty() || result.kept.isNotEmpty()) {
+            DeployNotification.showEditedSettings(result.setAside, result.kept)
+        }
+
         destChecksumsFile.bufferedWriter().use {
             it.write(serializeDataChecksums(newChecksums))
         }
 
+        if (result.isChanged) userFolderChanged.set(true)
         Timber.d("Synced!")
+    }
+
+    /** Removes untouched copies of the bundled settings that have come into the user folder. */
+    fun removeUntouchedCopies(): Boolean = lock.withLock {
+        makeWay(appContext.assets.dataChecksums(), emptySet()).isChanged
+    }
+
+    private fun makeWay(
+        checksums: DataChecksums,
+        updated: Set<String>,
+    ): BundledSettings.Result {
+        val prefix = "${sharedDataDir.name}/"
+        return BundledSettings.makeWay(
+            userDataDir,
+            checksums.files.filterKeys { it.startsWith(prefix) }.mapKeys { it.key.removePrefix(prefix) },
+            updated.map { it.removePrefix(prefix) }.toSet(),
+            File(userDataDir, "${BundledSettings.BACKUP_DIR}/${BuildConfig.BUILD_VERSION_NAME}"),
+        ).also { Timber.i("Bundled settings: $it") }
     }
 
     private fun AssetManager.copyFile(filename: String) {

@@ -11,7 +11,7 @@ permissions:
   contents: read
 env:
   CI_NAME: T9 build
-  BUILD_VERSION_NAME: 3.3.13-t9.3
+  BUILD_VERSION_NAME: 3.3.13-t9.4
 jobs:
   test:
     runs-on: ubuntu-26.04
@@ -181,7 +181,7 @@ jobs:
         id: apk
         with:
           path: phone-apk
-          key: phone-apk-${{ hashFiles('app/build.gradle.kts', 'app/src/main/java/**', 'app/src/main/res/**', 'app/src/main/jni/CMakeLists.txt', 'app/src/main/jni/librime_jni/**', 'gradle/libs.versions.toml') }}
+          key: phone-apk-${{ env.BUILD_VERSION_NAME }}-${{ hashFiles('rime-t9/*', 'rime-t9/lua/**', '.gitmodules', 'app/build.gradle.kts', 'app/src/main/java/**', 'app/src/main/res/**', 'app/src/main/jni/CMakeLists.txt', 'app/src/main/jni/librime_jni/**', 'gradle/libs.versions.toml') }}
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -203,13 +203,13 @@ jobs:
           key: ${{ steps.apk.outputs.cache-primary-key }}
   phone:
     needs: [official, phone-apk]
-    # 在虛擬手機上安裝，實際點按鍵盤；分兩半同時跑
+    # 在虛擬手機上安裝，實際點按鍵盤；分三份同時跑
     runs-on: ubuntu-26.04
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        part: [typing, pages]
+        part: [typing, pages, update]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -219,15 +219,42 @@ jobs:
       - uses: android-actions/setup-android@v4
         with:
           packages: 'platform-tools emulator system-images;android-34;default;x86_64'
+      # 更新測試從 t9.3（8d8ae32）開始，那時的 x86_64 版在快取裡
+      - uses: actions/cache/restore@v6
+        if: matrix.part == 'update'
+        with:
+          path: phone-apk
+          key: phone-apk-3f535c0b5bd5854b592a42756c5c4a086954a2271c807944ff6b7065eaef1360
+          fail-on-cache-miss: true
+      - if: matrix.part == 'update'
+        run: mv phone-apk old-apk
       - uses: actions/cache/restore@v6
         with:
           path: phone-apk
-          key: phone-apk-${{ hashFiles('app/build.gradle.kts', 'app/src/main/java/**', 'app/src/main/res/**', 'app/src/main/jni/CMakeLists.txt', 'app/src/main/jni/librime_jni/**', 'gradle/libs.versions.toml') }}
+          key: phone-apk-${{ env.BUILD_VERSION_NAME }}-${{ hashFiles('rime-t9/*', 'rime-t9/lua/**', '.gitmodules', 'app/build.gradle.kts', 'app/src/main/java/**', 'app/src/main/res/**', 'app/src/main/jni/CMakeLists.txt', 'app/src/main/jni/librime_jni/**', 'gradle/libs.versions.toml') }}
           fail-on-cache-miss: true
       - uses: actions/cache/restore@v6
         with:
           path: official-apk
           key: official-apk-7a345ee
+      - name: Get the version before and the one after ready
+        if: matrix.part == 'update'
+        run: |
+          git fetch -q --depth 1 origin 8d8ae32fc16e24c2f08e59f1038a83d988c9fa2d
+          mkdir old-settings
+          git archive 8d8ae32 rime-t9 | tar x -C old-settings --strip-components=1 --exclude=rime-t9/test
+          for f in t9_zhuyin.dict.yaml t9_zhuyin.base.dict.yaml t9_zhuyin.phrases.dict.yaml t9_zhuyin.taiwan.dict.yaml t9_zhuyin.custom.dict.yaml; do cp rime-t9/$f old-settings/; done
+          unzip -p phone-apk/t9.apk assets/shared/zh-hant-t-essay-bgw.gram > old-settings/zh-hant-t-essay-bgw.gram
+          printf 'patch:\n  schema_list:\n    - schema: t9_zhuyin\n    - schema: t9_zhuyin_classic\n' > old-settings/default.custom.yaml
+          find old-settings -type f | xargs ls -l
+          python3 rime-t9/test/next_version.py phone-apk/t9.apk next.apk
+          S=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          keytool -genkeypair -keystore /tmp/test.jks -storepass android -keypass android -alias test -keyalg RSA -validity 30 -dname CN=test
+          for f in old-apk/t9.apk phone-apk/t9.apk next.apk; do
+            "$S/zipalign" -P 16 -f 4 $f /tmp/a.apk
+            "$S/apksigner" sign --ks /tmp/test.jks --ks-pass pass:android --out $f /tmp/a.apk
+          done
+          echo "OLD_APK=old-apk/t9.apk" >> "$GITHUB_ENV"; echo "NEXT_APK=next.apk" >> "$GITHUB_ENV"; echo "OLD_SETTINGS=old-settings" >> "$GITHUB_ENV"
       - name: Try it on a virtual phone
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

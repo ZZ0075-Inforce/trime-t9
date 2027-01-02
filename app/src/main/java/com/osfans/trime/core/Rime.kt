@@ -295,6 +295,10 @@ class Rime :
 
     private fun startRime(fullCheck: Boolean) {
         DataManager.sync()
+        if (DataManager.takeUserFolderChange() && UserDataManager.useExternalSync()) {
+            // show it in the folder the user picked, too
+            lifecycleScope.launch { runCatching { UserDataManager.sync() }.onFailure { Timber.w(it) } }
+        }
         UserDataManager.ensureDefaultCustomConfig()
         val sharedDataDir = DataManager.sharedDataDir.absolutePath
         val userDataDir = UserDataManager.userDataDir.absolutePath

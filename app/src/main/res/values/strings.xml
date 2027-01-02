@@ -263,4 +263,7 @@
     <string name="word_segment">Word segment</string>
     <string name="star_success">Star success</string>
     <string name="ignore_system_gesture_insets">Ignore system gesture insets</string>
+    <string name="edited_settings">Settings you have edited</string>
+    <string name="edited_settings_set_aside">The new version replaced %1$s. Your copies are in the folder %2$s.</string>
+    <string name="edited_dictionaries_kept">Your edited dictionaries stay in use, so their new version does not apply: %1$s</string>
 </resources>

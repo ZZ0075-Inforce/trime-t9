@@ -1,0 +1,11 @@
+{
+    "uniqueId": "chewing/libchewing-data",
+    "artifactVersion": "2025",
+    "description": "Chewing dictionary data",
+    "name": "chewing/libchewing-data",
+    "website": "https://github.com/chewing/libchewing-data",
+    "tag": "data",
+    "licenses": [
+        "LGPL-2.1-or-later"
+    ]
+}

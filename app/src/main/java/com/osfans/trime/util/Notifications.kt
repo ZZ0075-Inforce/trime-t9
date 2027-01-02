@@ -13,6 +13,7 @@ import android.graphics.Color
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import com.osfans.trime.R
+import com.osfans.trime.core.data.BundledSettings
 import com.osfans.trime.ui.main.MainActivity
 import com.osfans.trime.ui.main.NavigationRoute
 import splitties.systemservices.notificationManager
@@ -36,6 +37,7 @@ object DeployNotification {
     const val CHANNEL_ID = "rime-daemon"
     const val MESSAGE_ID = 2331
     private const val EXTERNAL_SYNC_FALLBACK_MESSAGE_ID = 2333
+    private const val EDITED_SETTINGS_MESSAGE_ID = 2334
 
     fun ensureChannel() {
         createNotificationChannel(CHANNEL_ID, appContext.getString(R.string.rime_daemon))
@@ -90,6 +92,32 @@ object DeployNotification {
 
     fun cancel() {
         notificationManager.cancel(MESSAGE_ID)
+    }
+
+    /** An update met settings the user has edited. */
+    fun showEditedSettings(
+        setAside: List<String>,
+        kept: List<String>,
+    ) {
+        val message = listOfNotNull(
+            setAside.takeIf { it.isNotEmpty() }?.let {
+                appContext.getString(R.string.edited_settings_set_aside, it.joinToString(), BundledSettings.BACKUP_DIR)
+            },
+            kept.takeIf { it.isNotEmpty() }?.let {
+                appContext.getString(R.string.edited_dictionaries_kept, it.joinToString())
+            },
+        ).joinToString("\n")
+        ensureChannel()
+        NotificationCompat
+            .Builder(appContext, CHANNEL_ID)
+            .setContentTitle(appContext.getString(R.string.edited_settings))
+            .setSmallIcon(R.drawable.ic_baseline_warning_24)
+            .setContentText(message)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .build()
+            .let { notificationManager.notify(EDITED_SETTINGS_MESSAGE_ID, it) }
     }
 
     fun promptDataPathPermissionRevoked() {

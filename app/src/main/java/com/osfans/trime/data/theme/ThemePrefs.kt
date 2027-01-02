@@ -19,7 +19,7 @@ class ThemePrefs(
         string(
             R.string.selected_theme,
             SELECTED_THEME,
-            "trime",
+            "t9_zhuyin_app.trime",
             R.string.selected_theme_summary,
         )
 

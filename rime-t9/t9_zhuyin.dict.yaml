@@ -1,0 +1,19 @@
+# Rime dictionary
+# encoding: utf-8
+#
+# 九鍵注音的總詞庫：把下面幾個詞庫合在一起。
+# 要再加一份詞庫，把檔案放進同一個資料夾，然後在 import_tables 底下多加一行。
+
+---
+name: t9_zhuyin
+version: "2027.01"
+sort: by_weight
+use_preset_vocabulary: false
+import_tables:
+  - t9_zhuyin.base      # 基本詞庫（小麥注音＋新酷音，約 19 萬條）
+  - t9_zhuyin.phrases   # 常用短句片段
+  - t9_zhuyin.taiwan    # 台灣用語補充
+  - t9_zhuyin.custom    # 你自己的詞庫，請改這一份
+columns: [text, code, weight]
+...
+
