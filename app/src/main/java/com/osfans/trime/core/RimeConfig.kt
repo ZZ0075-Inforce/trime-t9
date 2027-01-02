@@ -31,6 +31,9 @@ class RimeConfig private constructor(
 
     fun setBool(key: String, value: Boolean) = setRimeConfigBool(peer, key, value)
 
+    /** Writes the changes now. Otherwise they wait for the engine to let go of the file, which a killed app never does. */
+    fun save() = saveRimeConfig(peer)
+
     override fun close() {
         closeRimeConfig(peer)
     }
@@ -62,6 +65,9 @@ class RimeConfig private constructor(
 
         @JvmStatic
         private external fun setRimeConfigBool(peer: Long, key: String, value: Boolean)
+
+        @JvmStatic
+        private external fun saveRimeConfig(peer: Long)
 
         @JvmStatic
         private external fun closeRimeConfig(peer: Long)

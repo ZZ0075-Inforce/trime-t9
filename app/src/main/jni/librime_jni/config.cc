@@ -1,3 +1,4 @@
+#include <rime/config.h>
 #include <rime_api.h>
 
 #include "jni-utils.h"
@@ -103,4 +104,14 @@ Java_com_osfans_trime_core_RimeConfig_setRimeConfigBool(JNIEnv* env,
   auto api = rime_get_api();
   api->config_set_bool(reinterpret_cast<RimeConfig*>(peer), CString(env, key),
                        value);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_osfans_trime_core_RimeConfig_saveRimeConfig(JNIEnv* env,
+                                                     jclass /* thiz */,
+                                                     jlong peer) {
+  auto config = reinterpret_cast<RimeConfig*>(peer);
+  if (config && config->ptr) {
+    reinterpret_cast<rime::Config*>(config->ptr)->Save();
+  }
 }

@@ -321,10 +321,10 @@ def slide_delete():
     """退格鍵：左滑刪、往右救回來，打到一半的注音先刪；點一下和按住照舊。"""
     today, hello = "ㄐㄧㄣˉㄊㄧㄢˉ", "ㄋㄧˇㄏㄠˇ"
     wipe(); type_words(today, hello); check("滑動前", text(), "今天你好")
-    motion(KEY["del"], -40, -62, -113); check("退格鍵左滑刪三個字", text(), "今"); wipe()
-    type_words(today, hello); motion(KEY["del"], -40, -62, -113, -60); check("滑過頭往右救回兩個字", text(), "今天你"); wipe()
-    type_words(today); zhuyin(hello); motion(KEY["del"], -40, -62); shot("組字時滑一格"); check("組字時滑一格，前面的字不動", text(), "今天"); tap("clear"); wipe()
-    type_words(today); zhuyin(hello); motion(KEY["del"], -40, -62, -200, -340, -200, 30); shot("組字時滑到底再救回")
+    motion(KEY["del"], -20, -32, -82); check("退格鍵左滑刪三個字", text(), "今"); wipe()
+    type_words(today, hello); motion(KEY["del"], -20, -32, -82, -27); check("滑過頭往右救回兩個字", text(), "今天你"); wipe()
+    type_words(today); zhuyin(hello); motion(KEY["del"], -20, -32); shot("組字時滑一格"); check("組字時滑一格，前面的字不動", text(), "今天"); tap("clear"); wipe()
+    type_words(today); zhuyin(hello); motion(KEY["del"], -20, -32, -200, -340, -200, 30); shot("組字時滑到底再救回")
     tap("space"); time.sleep(.5); check("注音和前面的字都救得回來", text(), "今天你好"); tap("del"); time.sleep(.3); check("點一下退格刪一個字", text(), "今天你")
     wipe(); type_words(today, hello, today); x, y = KEY["del"]; sh(f"input swipe {x} {y} {x} {y} 1800"); time.sleep(.8); check("按住退格連續刪", text() in ("", "First name"), True); wipe()
 
@@ -337,7 +337,7 @@ def switch_punct():
     print("標點開關", m and m.groups())
     if m: x1, y1, x2, y2 = map(int, m.groups()[1:]); tap_at((x1 + x2) / 2, (y1 + y2) / 2 - 10 * D)
     else: tap_at(W * .375, top + H * .45)
-    time.sleep(.8); shot("按了標點開關"); sh("input keyevent 4"); time.sleep(1)
+    time.sleep(.8); shot("按了標點開關"); tap_at(22 * D, bar); time.sleep(.6)
 
 
 def half_punct():
@@ -391,7 +391,7 @@ def clipboard():
     got = clips(); ok("過了 1 小時只留釘選的", got == ["banana|1"], got)
 
 
-def drive():
+def typing():
     global x, y
     wipe(); zhuyin("ㄋㄧˇㄏㄠˇ"); shot("你好"); tap("space"); time.sleep(.5); check("你好，空白選字", text(), "你好")
     wipe(); zhuyin("ㄐㄧㄣˉㄊㄧㄢˉ"); shot("今天"); tap("space"); time.sleep(.5); check("一聲按空白", text(), "今天")
@@ -407,10 +407,14 @@ def drive():
     swipe("space", 200); shot("回注音"); wipe(); zhuyin("ㄨㄛˇ"); tap("space"); time.sleep(.5); check("滑回注音再打", text(), "我")
     sh(f"input tap {W - round(22 * D)} {bar}"); time.sleep(1.5); shot("選單")
     sh("input keyevent 4"); time.sleep(1)
-    prediction(); slide_delete(); half_punct(); clipboard()
+    prediction(); slide_delete(); half_punct()
+
+
+# 分兩半，可以在兩台虛擬手機上同時跑
+PARTS = {"typing": (typing,), "pages": (clipboard, restarts, percent)}
 
 try:
-    drive(); restarts(); percent()
+    for part in PARTS.get(sys.argv[3] if len(sys.argv) > 3 else "", sum(PARTS.values(), ())): part()
 except Exception as e:
     import traceback; traceback.print_exc(); results.append(False)
 
@@ -427,6 +431,6 @@ for k, i in enumerate(ims): sheet.paste(i, ((w + 10) * (k % 6), (i.height + 10) 
 b = io.BytesIO(); sheet.save(b, "JPEG", quality=70)
 print("截圖順序", [n for n, _ in shots]); s = base64.b64encode(b.getvalue()).decode()
 for i in range(0, len(s), 4000): print("IMG:" + s[i:i + 4000])
-key = next(i for n, i in shots if n == "今天").crop((0, top - round(80 * D), W, bottom)); b = io.BytesIO(); key.save(b, "JPEG", quality=80); s = base64.b64encode(b.getvalue()).decode()
+key = next((i for n, i in shots if n in ("今天", "剪貼簿")), shots[-1][1]).crop((0, top - round(80 * D), W, bottom)); b = io.BytesIO(); key.save(b, "JPEG", quality=80); s = base64.b64encode(b.getvalue()).decode()
 for i in range(0, len(s), 4000): print("KEY:" + s[i:i + 4000])
 sys.exit(0 if all(results) and not crash else 1)

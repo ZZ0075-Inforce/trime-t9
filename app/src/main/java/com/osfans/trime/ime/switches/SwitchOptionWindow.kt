@@ -83,6 +83,7 @@ class SwitchOptionWindow(di: DI) :
         if (option in saveOptions) {
             RimeConfig.openUserConfig("user").use {
                 it.setBool("var/option/$option", value)
+                it.save()
             }
         }
     }

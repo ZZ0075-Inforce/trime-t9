@@ -166,9 +166,8 @@ jobs:
         with:
           path: official-apk
           key: official-apk-7a345ee
-  phone:
-    needs: official
-    # 在虛擬手機上安裝，實際點按鍵盤
+  phone-apk:
+    # 虛擬手機用的 x86_64 版
     runs-on: ubuntu-26.04
     timeout-minutes: 90
     env:
@@ -190,7 +189,7 @@ jobs:
           cache: gradle
       - uses: android-actions/setup-android@v4
         with:
-          packages: 'platform-tools emulator cmake;4.1.2 system-images;android-34;default;x86_64'
+          packages: 'platform-tools cmake;4.1.2'
       - name: Build
         if: steps.apk.outputs.cache-hit != 'true'
         run: |
@@ -202,6 +201,29 @@ jobs:
         with:
           path: phone-apk
           key: ${{ steps.apk.outputs.cache-primary-key }}
+  phone:
+    needs: [official, phone-apk]
+    # 在虛擬手機上安裝，實際點按鍵盤；分兩半同時跑
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [typing, pages]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools emulator system-images;android-34;default;x86_64'
+      - uses: actions/cache/restore@v6
+        with:
+          path: phone-apk
+          key: phone-apk-${{ hashFiles('app/build.gradle.kts', 'app/src/main/java/**', 'app/src/main/res/**', 'app/src/main/jni/CMakeLists.txt', 'app/src/main/jni/librime_jni/**', 'gradle/libs.versions.toml') }}
+          fail-on-cache-miss: true
       - uses: actions/cache/restore@v6
         with:
           path: official-apk
@@ -217,4 +239,4 @@ jobs:
           adb shell wm size 1080x2400; adb shell wm density 420
           adb shell settings put global window_animation_scale 0
           sleep 10
-          python3 rime-t9/test/phone.py phone-apk/t9.apk official-apk/official.apk
+          python3 rime-t9/test/phone.py phone-apk/t9.apk official-apk/official.apk ${{ matrix.part }}

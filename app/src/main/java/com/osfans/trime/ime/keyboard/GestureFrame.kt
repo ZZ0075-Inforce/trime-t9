@@ -37,6 +37,10 @@ open class GestureFrame(context: Context) : FrameLayout(context) {
     private var holdSlideReady = false
     private var currentX = 0f
 
+    /** The setting counts pixels, which is too fine to delete by. */
+    private val deleteStepSize: Float
+        get() = slideStepSize * resources.displayMetrics.density
+
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
 
     private var longPressJob: Job? = null
@@ -146,7 +150,7 @@ open class GestureFrame(context: Context) : FrameLayout(context) {
                         if (abs(dx) >= swipeTravel) {
                             slideActivated = true
                             // deleting starts with a single character, however long the way to get here
-                            lastX = if (isSlideDelete) x - sign(dx) * slideStepSize else startX
+                            lastX = if (isSlideDelete) x - sign(dx) * deleteStepSize else startX
                         } else if (isSlideDelete && abs(dx) >= 2 * touchSlop) {
                             // a slow start is a slide as well, not a hold that repeats the key
                             longPressJob?.cancel()
@@ -154,7 +158,7 @@ open class GestureFrame(context: Context) : FrameLayout(context) {
                     }
 
                     if (slideActivated) {
-                        val stepSize = slideStepSize.toFloat()
+                        val stepSize = if (isSlideDelete) deleteStepSize else slideStepSize.toFloat()
                         val step = getNStep(lastX, x, stepSize)
                         if (step != 0) {
                             onSlide?.invoke(step, x, y)
