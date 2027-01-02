@@ -55,6 +55,11 @@ def text():
     return None
 
 
+def windows():
+    sh("uiautomator dump --windows /sdcard/w.xml", ok=True)
+    return sh("cat /sdcard/w.xml", ok=True)
+
+
 def check(name, got, want):
     good = got == want
     results.append(good)
@@ -113,10 +118,10 @@ if PART == "update":
     before_update(globals())
 else:
     # 新手機：只裝 APK，不放任何設定檔，也不選主題
-    install(APK, PREFS); sh(MAIN)
-    print("部署", deployed()); shot("app"); select()
+    install(APK, PREFS); select()
 for start in ("am start -a android.settings.APP_SEARCH_SETTINGS",):
-    print(sh(start, ok=True)); time.sleep(8)
+    # 鍵盤第一次叫出來時引擎才啟動，接著自己部署
+    print(sh(start, ok=True)); t = time.time(); print("部署", deployed(), round(time.time() - t), "秒"); time.sleep(5)
     im = shot("idle")
     if text() is not None:
         print("輸入欄在", start); break
@@ -268,11 +273,6 @@ def same(a, b, box):
 
 def tap_at(px, py):
     sh(f"input tap {round(px)} {round(py)}"); time.sleep(.6)
-
-
-def windows():
-    sh("uiautomator dump --windows /sdcard/w.xml", ok=True)
-    return sh("cat /sdcard/w.xml", ok=True)
 
 
 def pick(word, n):

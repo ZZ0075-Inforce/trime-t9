@@ -40,8 +40,7 @@ def before_update(g):
     click(g, "Select.*folder", "Select.*path", "Select.*director.*", "選擇.*資料夾", "Select.*"); time.sleep(2); g["shot"]("選資料夾")
     if not click(g, "Documents", tries=3): click(g, "Show roots"); click(g, "Android SDK.*", "sdk.*"); click(g, "Documents")
     click(g, "rime-t9"); click(g, "USE THIS FOLDER"); click(g, "ALLOW"); time.sleep(6); g["shot"]("選好了")
-    sh(f"am force-stop {g['PKG']}"); g["select"](); sh(g["MAIN"]); time.sleep(3)
-    print("部署", g["deployed"]()); print(sh(f"ls {g['RIME']} {g['RIME']}/lua"))
+    sh(f"am force-stop {g['PKG']}"); g["select"](); sh(g["MAIN"]); time.sleep(5); g["shot"]("t9.3 的 App"); print(sh(f"ls {g['RIME']} {g['RIME']}/lua"))
 
 
 def has(g, path):
