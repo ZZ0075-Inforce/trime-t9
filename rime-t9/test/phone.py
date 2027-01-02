@@ -341,7 +341,9 @@ def switch_punct():
 
 
 def half_punct():
-    """半形標點：鍵面和打出來的字一起換，左排照樣列讀音，重開後記得。"""
+    """前面的測試打過「今天都」「今天包」，所以「今天」在候選列排第三。
+
+    半形標點：鍵面和打出來的字一起換，左排照樣列讀音，重開後記得。"""
     left = (0, top, round(W * .17), top + round(H * .8)); col = lambda r: xy(8.5, r)
     wipe(); full = shot("全形標點"); switch_punct(); half = shot("半形標點")
     ok("左排鍵面換成半形", not same(full, half, left)); y = KEY["，"][1]; row = lambda k: (KEY[k][0] - round(12 * D), y - round(20 * D), KEY[k][0] + round(12 * D), y + round(20 * D))
@@ -349,7 +351,7 @@ def half_punct():
     for at in (col(0), col(1), col(2), col(3), KEY["，"], KEY["。"]): tap_at(*at)
     check("打出來是半形", text(), "?!...:,."); wipe()
     zhuyin("ㄋㄧˇㄏㄠˇ"); tap("，"); time.sleep(.5); check("打到一半按半形逗號", text(), "你好,"); wipe()
-    zhuyin("ㄐㄧㄣˉㄊㄧㄢˉㄅㄠˉ"); time.sleep(.5); shot("半形時的讀音"); tap_at((4 + 82 + 30) * D, bar); reading(2); tap("space"); time.sleep(.5); check("半形時左排照樣選讀音", text(), "今天包"); wipe()
+    zhuyin("ㄐㄧㄣˉㄊㄧㄢˉㄅㄠˉ"); time.sleep(.5); shot("半形時的讀音"); tap_at((4 + 82 * 2 + 30) * D, bar); reading(2); tap("space"); time.sleep(.5); check("半形時左排照樣選讀音", text(), "今天包"); wipe()
     tap("ㄖ"); time.sleep(.5); shot("半形時讀音下面的標點"); reading(3); time.sleep(.4); got = text(); ok("讀音下面的問號也是半形", got and re.fullmatch(r"[^?]\?", got), repr(got)); wipe()
     x, y = KEY["："]; sh(f"input motionevent DOWN {x} {y}; sleep 0.7"); shot("半形時長按冒號"); sh(f"input motionevent UP {x} {y}"); time.sleep(.5)
     got = text(); ok("長按冒號跳出的也是半形", got in ("、", ";", "&quot;&quot;", "~"), repr(got)); wipe()
